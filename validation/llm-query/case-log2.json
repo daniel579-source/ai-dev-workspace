@@ -1,0 +1,30 @@
+{
+  "_說明": "#55 延伸詞第二批保留題組用的虛構案件 LOG 訊息與筆數（範例／虛構，不是任何真實設備的 LOG）。與 case-log.json 分開，避免影響舊結果。在修改延伸詞做法之前撰寫，寫好後不修改。",
+  "messages": [
+    { "message": "Pallet drop detected at fork", "count": 2 },
+    { "message": "Cooling fan failure", "count": 3 },
+    { "message": "Door not closed, start inhibited", "count": 6 },
+    { "message": "Overspeed detected axis=2", "count": 4 },
+    { "message": "Location not found in master", "count": 9 },
+    { "message": "Authentication failed for user", "count": 5 },
+    { "message": "Disk full on log volume", "count": 1 },
+    { "message": "Out of memory in report worker", "count": 2 },
+    { "message": "Sensor fault photo-eye 3", "count": 14 },
+    { "message": "Homing complete", "count": 22 },
+    { "message": "Homing timeout", "count": 3 },
+    { "message": "Operation paused by operator", "count": 7 },
+    { "message": "Job aborted by host", "count": 11 },
+    { "message": "Low speed mode enabled", "count": 18 },
+    { "message": "Foreign object detected on conveyor", "count": 2 },
+    { "message": "Position deviation exceeds tolerance", "count": 8 },
+    { "message": "Charging started", "count": 31 },
+    { "message": "Charging finished", "count": 30 },
+    { "message": "Scan complete", "count": 450 },
+    { "message": "Vehicle standby", "count": 64 },
+    { "message": "Connection refused by host", "count": 12 },
+    { "message": "heartbeat ok", "count": 4800 },
+    { "message": "Status report sent", "count": 850 },
+    { "message": "Job start", "count": 280 },
+    { "message": "Job complete", "count": 276 }
+  ]
+}

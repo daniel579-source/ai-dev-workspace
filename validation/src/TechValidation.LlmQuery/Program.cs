@@ -153,7 +153,7 @@ load.Stop();
 Console.WriteLine($"載入 {opts["name"]}：{load.Elapsed.TotalSeconds:N1} 秒");
 
 var runs = new JsonArray();
-foreach (var guided in new[] { false, true })
+foreach (var guided in opts.ContainsKey("schema-only") ? new[] { true } : new[] { false, true }) // --schema-only：只重跑 schema 限制（第六輪只改 schema）
 foreach (var fewShot in expand ? new[] { true } : new[] { true, false }) // 第三輪只跑有範例（使用者決定 2026-11-27）
 {
     var label = $"{(guided ? "schema 限制" : "只用提示詞")}／{(fewShot ? "有範例" : "沒有範例")}";

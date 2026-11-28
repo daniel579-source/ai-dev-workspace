@@ -81,17 +81,26 @@ public static class Prompt
         JsonObject StrArray() => new() { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } };
         JsonObject EnumArray(IEnumerable<string> values) =>
             new() { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray(values.Select(v => (JsonNode)v).ToArray()) } };
-        var query = new JsonObject
-        {
-            ["type"] = "object",
-            ["properties"] = new JsonObject
+        // 第六輪：限制解碼依宣告順序產生屬性，選填的屬性一旦跳過就不能再寫（第四、五輪 schema 模式寫了 modules 之後從沒出現關鍵字欄位）。
+        // --expand 把 modules、levels 排在前面；但先寫關鍵字的題目反過來會漏掉 modules。全部設為必填試過（前 6 題全錯，模型硬填欄位），已撤回。
+        var properties = expand
+            ? new JsonObject
+            {
+                ["modules"] = EnumArray(Modules), ["levels"] = EnumArray(Levels),
+                ["allOf"] = StrArray(), ["anyOf"] = StrArray(), ["noneOf"] = StrArray(),
+                ["expansions"] = StrArray(),
+            }
+            : new JsonObject
             {
                 ["allOf"] = StrArray(), ["anyOf"] = StrArray(), ["noneOf"] = StrArray(),
                 ["modules"] = EnumArray(Modules), ["levels"] = EnumArray(Levels),
-            },
+            };
+        var query = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = properties,
             ["additionalProperties"] = false,
         };
-        if (expand) query["properties"]!.AsObject()["expansions"] = StrArray();
         var unsupported = new JsonObject
         {
             ["type"] = "object",

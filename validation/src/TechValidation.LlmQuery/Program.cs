@@ -153,7 +153,11 @@ load.Stop();
 Console.WriteLine($"載入 {opts["name"]}：{load.Elapsed.TotalSeconds:N1} 秒");
 
 var runs = new JsonArray();
-foreach (var guided in opts.ContainsKey("schema-only") ? new[] { true } : new[] { false, true }) // --schema-only：只重跑 schema 限制（第六輪只改 schema）
+// --expand 預設只跑「只用提示詞」（使用者決定 2026-11-29，第六輪結果）；--with-schema 兩種都跑，--schema-only 只跑 schema 限制
+var guidedModes = opts.ContainsKey("schema-only") ? new[] { true }
+    : !expand || opts.ContainsKey("with-schema") ? new[] { false, true }
+    : new[] { false };
+foreach (var guided in guidedModes)
 foreach (var fewShot in expand ? new[] { true } : new[] { true, false }) // 第三輪只跑有範例（使用者決定 2026-11-27）
 {
     var label = $"{(guided ? "schema 限制" : "只用提示詞")}／{(fewShot ? "有範例" : "沒有範例")}";

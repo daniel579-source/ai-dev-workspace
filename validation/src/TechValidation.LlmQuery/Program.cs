@@ -84,7 +84,7 @@ if (opts.TryGetValue("replay", out var replayPath))
 
 
 // LLM 輸出 → 計分（第五輪起也用於 --replay：以已存的輸出重新套用程式檢查，不重跑模型）
-(bool Exact, Dictionary<string, bool> Parts, string? Error, Query? Actual, JsonObject Extra) Evaluate(Query expectQ, string questionText, List<string>? expectSuggest, Rules.Extracted? ext, string raw)
+(bool Exact, Dictionary<string, bool> Parts, string? Error, Query? Actual, JsonObject Extra) Evaluate(Query expectQ, string questionText, List<string>? expectSuggest, Rules.Extracted? ext, string raw, List<string>? moreExpansions = null)
 {
     string? error = null;
     Query? actual = null;
@@ -126,6 +126,7 @@ if (opts.TryGetValue("replay", out var replayPath))
         // 延伸詞：去掉與原文關鍵字相同的，再到案件 LOG 查次數，有出現才當建議
         var expansions = parsed is JsonObject po && po["expansions"] is JsonArray ea
             ? ea.Select(x => x?.ToString() ?? "").Where(x => x.Trim().Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList() : new List<string>();
+        if (moreExpansions is not null) expansions = expansions.Concat(moreExpansions).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); // --two-step：第二次呼叫的延伸詞
         var keywords = actual is null ? new HashSet<string>() : actual.AllOf.Concat(actual.AnyOf).Concat(actual.NoneOf).Select(Checks.Norm).ToHashSet();
         var suggestions = expansions.Where(x => !keywords.Contains(Checks.Norm(x)))
             .Select(x => (Term: x, Count: caseLog!.Count(x))).Where(x => x.Count > 0).OrderByDescending(x => x.Count).ToList();
@@ -152,6 +153,39 @@ using var tokenizer = new Tokenizer(model);
 load.Stop();
 Console.WriteLine($"載入 {opts["name"]}：{load.Elapsed.TotalSeconds:N1} 秒");
 
+// 產生一次回答（只用提示詞時一出現完整 JSON 就停）
+(string Raw, int PromptTokens, int OutTokens, double? FirstToken, double Seconds) Generate(string prompt, bool guided, int maxNew)
+{
+    using var seq = tokenizer.Encode(prompt);
+    var promptTokens = seq[0].Length;
+    using var gp = new GeneratorParams(model);
+    gp.SetSearchOption("max_length", promptTokens + maxNew);
+    gp.SetSearchOption("do_sample", false);
+    if (guided) gp.SetGuidance("json_schema", schema);
+    var sw = Stopwatch.StartNew();
+    using var gen = new Generator(model, gp);
+    gen.AppendTokenSequences(seq);
+    using var stream = tokenizer.CreateStream();
+    var text = new StringBuilder();
+    double? firstToken = null;
+    int outTokens = 0;
+    while (!gen.IsDone())
+    {
+        gen.GenerateNextToken();
+        var tokens = gen.GetSequence(0);
+        text.Append(stream.Decode(tokens[^1]));
+        outTokens++;
+        firstToken ??= sw.Elapsed.TotalSeconds;
+        if (!guided && text.Length > 0 && Scoring.ExtractJson(text.ToString()) is not null) break; // 已經有完整的 JSON
+    }
+    sw.Stop();
+    return (text.ToString(), promptTokens, outTokens, firstToken, sw.Elapsed.TotalSeconds);
+}
+
+// --two-step（延伸詞另外再問一次，Jev 0.85）：查詢條件的呼叫不變；檢查後的 allOf、anyOf 不是空的時，另外只問延伸詞
+var twoStep = expand && opts.ContainsKey("two-step");
+var expandExamples = Prompt.ExpandExamples;
+
 var runs = new JsonArray();
 // --expand 預設只跑「只用提示詞」（使用者決定 2026-11-29，第六輪結果）；--with-schema 兩種都跑，--schema-only 只跑 schema 限制
 var guidedModes = opts.ContainsKey("schema-only") ? new[] { true }
@@ -166,44 +200,37 @@ foreach (var fewShot in expand ? new[] { true } : new[] { true, false }) // 第�
     {
         var ext = hybrid ? Rules.Extract(q.Text, caseDate) : null;
         var prompt = Prompt.Build(family, system, fewShot ? examples : [], ext?.Remainder ?? q.Text);
-        using var seq = tokenizer.Encode(prompt);
-        var promptTokens = seq[0].Length;
-        using var gp = new GeneratorParams(model);
-        gp.SetSearchOption("max_length", promptTokens + 320);
-        gp.SetSearchOption("do_sample", false);
-        if (guided) gp.SetGuidance("json_schema", schema);
-        var sw = Stopwatch.StartNew();
-        using var gen = new Generator(model, gp);
-        gen.AppendTokenSequences(seq);
-        using var stream = tokenizer.CreateStream();
-        var text = new StringBuilder();
-        double? firstToken = null;
-        int outTokens = 0;
-        while (!gen.IsDone())
-        {
-            gen.GenerateNextToken();
-            var tokens = gen.GetSequence(0);
-            text.Append(stream.Decode(tokens[^1]));
-            outTokens++;
-            firstToken ??= sw.Elapsed.TotalSeconds;
-            if (!guided && text.Length > 0 && Scoring.ExtractJson(text.ToString()) is not null) break; // 已經有完整的 JSON
-        }
-        sw.Stop();
-        var raw = text.ToString();
+        var (raw, promptTokens, outTokens, firstToken, seconds) = Generate(prompt, guided, 320);
         var (exact, parts, error, actual, extra) = Evaluate(q.Expect, q.Text, q.ExpectSuggest, ext, raw);
-        var decode = firstToken is { } ft && outTokens > 1 ? (outTokens - 1) / Math.Max(0.001, sw.Elapsed.TotalSeconds - ft) : 0;
+        var decode = firstToken is { } ft && outTokens > 1 ? (outTokens - 1) / Math.Max(0.001, seconds - ft) : 0;
+        JsonObject? step2 = null;
+        if (twoStep && actual is { Unsupported: false } && actual.AllOf.Concat(actual.AnyOf).ToList() is { Count: > 0 } kws)
+        {
+            var g2 = Generate(Prompt.Build(family, Prompt.ExpandSystem, expandExamples, Prompt.ExpandInput(kws)), false, 80);
+            var more = new List<string>();
+            try
+            {
+                if (Scoring.ExtractJson(g2.Raw) is { } j2 && JsonNode.Parse(j2) is JsonObject o2 && o2["expansions"] is JsonArray a2)
+                    more = a2.Select(x => x?.ToString() ?? "").Where(x => x.Trim().Length > 0).ToList();
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException) { }
+            (exact, parts, error, actual, extra) = Evaluate(q.Expect, q.Text, q.ExpectSuggest, ext, raw, more);
+            step2 = new JsonObject { ["output"] = g2.Raw.Length > 600 ? g2.Raw[..600] : g2.Raw, ["promptTokens"] = g2.PromptTokens, ["outputTokens"] = g2.OutTokens, ["totalSeconds"] = g2.Seconds };
+            seconds += g2.Seconds;
+        }
         items.Add(new JsonObject
         {
             ["id"] = q.Id, ["exact"] = exact, ["valid"] = actual is not null, ["error"] = error,
             ["expectUnsupported"] = q.Expect.Unsupported, ["actualUnsupported"] = actual?.Unsupported,
             ["parts"] = new JsonObject(parts.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)p.Value))),
             ["promptTokens"] = promptTokens, ["outputTokens"] = outTokens,
-            ["firstTokenSeconds"] = firstToken ?? 0, ["totalSeconds"] = sw.Elapsed.TotalSeconds, ["decodeTokensPerSecond"] = decode,
+            ["firstTokenSeconds"] = firstToken ?? 0, ["totalSeconds"] = seconds, ["decodeTokensPerSecond"] = decode,
             ["output"] = raw.Length > 600 ? raw[..600] : raw,
             ["llmInput"] = ext?.Remainder,
         });
+        if (step2 is not null) items[^1]!.AsObject()["step2"] = step2;
         foreach (var kv in extra.ToList()) { extra.Remove(kv.Key); items[^1]!.AsObject()[kv.Key] = kv.Value; }
-        Console.WriteLine($"  [{label}] {q.Id} {(exact ? "OK " : "NG ")} {sw.Elapsed.TotalSeconds,5:N1}s {raw.ReplaceLineEndings(" ")[..Math.Min(raw.Length, 120)]}");
+        Console.WriteLine($"  [{label}] {q.Id} {(exact ? "OK " : "NG ")} {seconds,5:N1}s {raw.ReplaceLineEndings(" ")[..Math.Min(raw.Length, 120)]}");
     }
     runs.Add(new JsonObject { ["guided"] = guided, ["fewShot"] = fewShot, ["label"] = label, ["items"] = items });
 }

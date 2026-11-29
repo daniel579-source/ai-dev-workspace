@@ -1,0 +1,26 @@
+{
+  "_說明": "#55 延伸詞的第二批保留題組（範例／虛構）：在修改延伸詞做法（另外再問一次）之前撰寫，寫好後不修改題目，也不修改虛構案件 LOG（case-log2.json）；只在最後量測一次。工程師用中文或口語問，LOG 用英文。expect 是原文關鍵字等搜尋條件；expectSuggest 是案件 LOG 中對應的用語（建議中出現其中任何一個就算命中）。案件日期固定為 2030-01-07。題目、提示詞同由 AI 撰寫，仍可能有相同的寫法習慣。",
+  "caseDate": "2030-01-07",
+  "questions": [
+    { "id": "f01", "question": "有「掉落」的紀錄", "expect": { "allOf": ["掉落"] }, "expectSuggest": ["drop", "pallet drop"] },
+    { "id": "f02", "question": "風扇故障的事件", "expect": { "allOf": ["風扇故障"] }, "expectSuggest": ["fan failure", "fan"] },
+    { "id": "f03", "question": "有「門沒關」的紀錄", "expect": { "allOf": ["門沒關"] }, "expectSuggest": ["door not closed", "not closed"] },
+    { "id": "f04", "question": "有「超速」的紀錄", "expect": { "allOf": ["超速"] }, "expectSuggest": ["overspeed"] },
+    { "id": "f05", "question": "找不到儲位的事件", "expect": { "allOf": ["找不到儲位"] }, "expectSuggest": ["location not found", "not found"] },
+    { "id": "f06", "question": "有「認證失敗」的紀錄", "expect": { "allOf": ["認證失敗"] }, "expectSuggest": ["authentication failed", "authentication"] },
+    { "id": "f07", "question": "Server 的 WARN 有「磁碟已滿」", "expect": { "allOf": ["磁碟已滿"], "modules": ["Server"], "levels": ["WARN"] }, "expectSuggest": ["disk full"] },
+    { "id": "f08", "question": "記憶體不足的紀錄", "expect": { "allOf": ["記憶體不足"] }, "expectSuggest": ["out of memory"] },
+    { "id": "f09", "question": "有「感測器異常」的事件", "expect": { "allOf": ["感測器異常"] }, "expectSuggest": ["sensor fault", "sensor"] },
+    { "id": "f10", "question": "原點復歸的紀錄", "expect": { "allOf": ["原點復歸"] }, "expectSuggest": ["homing"] },
+    { "id": "f11", "question": "有「暫停」的紀錄", "expect": { "allOf": ["暫停"] }, "expectSuggest": ["paused", "pause"] },
+    { "id": "f12", "question": "命令 CMD-0555 被中止的紀錄", "expect": { "allOf": ["中止"], "fields": [{ "kind": "command", "value": "CMD-0555" }] }, "expectSuggest": ["aborted", "abort"] },
+    { "id": "f13", "question": "有「低速」的紀錄", "expect": { "allOf": ["低速"] }, "expectSuggest": ["low speed"] },
+    { "id": "f14", "question": "有「異物」的事件", "expect": { "allOf": ["異物"] }, "expectSuggest": ["foreign object"] },
+    { "id": "f15", "question": "位置偏差的紀錄", "expect": { "allOf": ["位置偏差"] }, "expectSuggest": ["position deviation", "deviation"] },
+    { "id": "f16", "question": "搬送機 SSCA21 充電的紀錄", "expect": { "allOf": ["充電"], "fields": [{ "kind": "vehicle", "value": "SSCA21" }] }, "expectSuggest": ["charging"] },
+    { "id": "f17", "question": "有「待機」的紀錄", "expect": { "allOf": ["待機"] }, "expectSuggest": ["standby"] },
+    { "id": "f18", "question": "EXE 連線被拒的 ERROR", "expect": { "allOf": ["連線被拒"], "modules": ["EXE"], "levels": ["ERROR"] }, "expectSuggest": ["connection refused", "refused"] },
+    { "id": "f19", "question": "有感測器異常或異物，不要 heartbeat", "expect": { "anyOf": ["感測器異常", "異物"], "noneOf": ["heartbeat"] }, "expectSuggest": ["sensor fault", "sensor", "foreign object"] },
+    { "id": "f20", "question": "有「原點復歸逾時」的紀錄", "expect": { "allOf": ["原點復歸逾時"] }, "expectSuggest": ["homing timeout", "homing"] }
+  ]
+}

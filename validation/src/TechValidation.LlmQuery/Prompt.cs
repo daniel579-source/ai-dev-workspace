@@ -75,6 +75,24 @@ public static class Prompt
         return sb.ToString();
     }
 
+    /// <summary>--two-step 第二次呼叫：只問延伸詞（查詢條件的呼叫不變）。</summary>
+    public const string ExpandSystem =
+        "你負責提出倉儲設備 LOG 中可能的其他寫法。使用者會給你搜尋關鍵字；LOG 大多用英文寫。" +
+        "列出這些關鍵字在 LOG 中可能出現的英文寫法、縮寫或同義詞，合計最多 5 個，不要重複使用者給的字。" +
+        "程式會到案件的 LOG 確認，只把實際出現的字當作建議給工程師。只輸出一個 JSON 物件 {\"expansions\": [...]}，不要任何說明。";
+
+    /// <summary>第二次呼叫的使用者訊息。</summary>
+    public static string ExpandInput(IEnumerable<string> keywords) => "關鍵字：" + string.Join("、", keywords);
+
+    /// <summary>第二次呼叫的範例（範例／虛構，不用測試題的字）。</summary>
+    public static readonly (string Question, string Answer)[] ExpandExamples =
+    [
+        (ExpandInput(["卡料"]), "{\"expansions\": [\"jam\", \"jammed\", \"material jam\"]}"),
+        (ExpandInput(["重啟"]), "{\"expansions\": [\"restart\", \"reboot\"]}"),
+        (ExpandInput(["鎖定", "lock"]), "{\"expansions\": [\"locked\", \"locking\"]}"),
+        (ExpandInput(["login"]), "{\"expansions\": [\"log in\", \"logon\", \"sign in\"]}"),
+    ];
+
     /// <summary>混合做法的 JSON schema：關鍵字三框、模組、等級，或 {"unsupported": true}。</summary>
     public static string HybridSchema(bool expand = false)
     {

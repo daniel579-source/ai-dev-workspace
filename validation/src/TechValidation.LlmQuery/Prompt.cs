@@ -75,7 +75,7 @@ public static class Prompt
         return sb.ToString();
     }
 
-    /// <summary>--two-step 第二次呼叫：只問延伸詞（查詢條件的呼叫不變）。</summary>
+    /// <summary>兩次呼叫的第二次：只問延伸詞（查詢條件的呼叫不變）。</summary>
     public const string ExpandSystem =
         "你負責提出倉儲設備 LOG 中可能的其他寫法。使用者會給你搜尋關鍵字；LOG 大多用英文寫。" +
         "列出這些關鍵字在 LOG 中可能出現的英文寫法、縮寫或同義詞，合計最多 5 個，不要重複使用者給的字。" +

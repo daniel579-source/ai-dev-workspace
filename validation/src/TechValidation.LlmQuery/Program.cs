@@ -126,7 +126,7 @@ if (opts.TryGetValue("replay", out var replayPath))
         // 延伸詞：去掉與原文關鍵字相同的，再到案件 LOG 查次數，有出現才當建議
         var expansions = parsed is JsonObject po && po["expansions"] is JsonArray ea
             ? ea.Select(x => x?.ToString() ?? "").Where(x => x.Trim().Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList() : new List<string>();
-        if (moreExpansions is not null) expansions = expansions.Concat(moreExpansions).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); // --two-step：第二次呼叫的延伸詞
+        if (moreExpansions is not null) expansions = expansions.Concat(moreExpansions).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); // 兩次呼叫：第二次呼叫的延伸詞
         var keywords = actual is null ? new HashSet<string>() : actual.AllOf.Concat(actual.AnyOf).Concat(actual.NoneOf).Select(Checks.Norm).ToHashSet();
         var suggestions = expansions.Where(x => !keywords.Contains(Checks.Norm(x)))
             .Select(x => (Term: x, Count: caseLog!.Count(x))).Where(x => x.Count > 0).OrderByDescending(x => x.Count).ToList();
@@ -182,8 +182,8 @@ Console.WriteLine($"載入 {opts["name"]}：{load.Elapsed.TotalSeconds:N1} 秒")
     return (text.ToString(), promptTokens, outTokens, firstToken, sw.Elapsed.TotalSeconds);
 }
 
-// --two-step（延伸詞另外再問一次，Jev 0.85）：查詢條件的呼叫不變；檢查後的 allOf、anyOf 不是空的時，另外只問延伸詞
-var twoStep = expand && opts.ContainsKey("two-step");
+// 兩次呼叫（第七輪 --two-step，延伸詞另外再問一次，Jev 0.85）：查詢條件的呼叫不變；檢查後的 allOf、anyOf 不是空的時，另外只問延伸詞
+var twoStep = expand && !opts.ContainsKey("one-step"); // 預設兩次呼叫（使用者決定 2026-11-29）；--one-step 恢復一次呼叫以便重現第三～六輪
 var expandExamples = Prompt.ExpandExamples;
 
 var runs = new JsonArray();

@@ -46,7 +46,7 @@ cd validation
 dotnet publish src/TechValidation.LlmQuery -c Release --self-contained true -o <field-kit>\LlmQuery
 ```
 
-2026-11-30 在開發電腦確認過：發佈出來的執行檔可以在沒有 `dotnet run` 的情況下執行，規則檢查（`--check-rules --hybrid --family qwen --questions llm-query\questions-holdout4.json --examples llm-query\questions.json`）的結果是 25／25。
+2026-11-30 在開發電腦確認過：發佈出來的執行檔可以在沒有 `dotnet run` 的情況下執行，規則檢查（`--check-rules --hybrid --family qwen --questions llm-query\questions-holdout4.json --examples llm-query\questions.json`）的結果是 25／25。同一天也以發佈版在開發電腦跑過第二批延伸詞題組（`questions-expand2.json`、`case-log2.json`，20 題）：每題的輸出（含第二次呼叫）與 `results/llm-query-55-r7-words2-qwen-dev-pc.json` **完全相同**，只有秒數不同（每題中位數 24.5 秒；當時為 26.1 秒）；完全正確 15／20、建議命中 11／20、無效 JSON 0、峰值記憶體約 4.5 GB。
 
 ## 1. 當天的順序
 

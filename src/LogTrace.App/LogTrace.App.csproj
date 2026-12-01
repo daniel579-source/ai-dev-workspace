@@ -27,6 +27,11 @@
     <ProjectReference Include="..\LogTrace.Workspace\LogTrace.Workspace.csproj" />
   </ItemGroup>
 
+  <!-- 歸還記憶體（ADR-0031 第 6 點）：GC 不保留已釋放的記憶體，讓 Windows 可以收回（.NET 預設也是 false，這裡明確寫出） -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.RetainVM" Value="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Dirkster.AvalonDock" Version="5.0.1" />
     <!-- 版面儲存與還原（ADR-0007：AvalonDock 5 的序列化在獨立套件） -->

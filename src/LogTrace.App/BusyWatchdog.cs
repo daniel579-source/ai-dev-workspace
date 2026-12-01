@@ -185,6 +185,16 @@ sealed class BusyWindow : Window
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
         });
         panel.Children.Add(_elapsed);
+        // 主視窗被佔住時無法關閉；這個視窗有自己的畫面執行緒，所以在這裡提供結束程式（ADR-0031 第 5 點）
+        var exit = new Button { Content = "結束程式…", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 10, 0, 0) };
+        AutomationProperties.SetAutomationId(exit, "BusyExit");
+        exit.Click += (_, _) =>
+        {
+            if (MessageBox.Show(this, "要強制結束 LogTrace 嗎？\n\n進行中的工作會中斷，面板版面不會保存。案件資料以交易寫入，中斷時維持寫入前的狀態（例如匯入到一半時，案件維持匯入前的樣子）。",
+                    "結束程式", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+                ExitGuard.Kill();
+        };
+        panel.Children.Add(exit);
         Content = new Border
         {
             Background = Brushes.White, BorderBrush = Brushes.SteelBlue, BorderThickness = new Thickness(2),

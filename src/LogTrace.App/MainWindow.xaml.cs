@@ -247,6 +247,9 @@ public partial class MainWindow : Window
     /// <summary>關閉程式時保存目前的版面與程式版本；保存失敗不阻擋關閉。</summary>
     void Window_Closing(object? sender, CancelEventArgs e)
     {
+        // 關閉保證（ADR-0031 第 5 點）：取消所有背景工作，5 秒內沒有結束就強制結束
+        _vm?.CancelAll();
+        ExitGuard.Arm();
         if (_layouts is null || LayoutFile is null || _keepSavedLayout) return;
         try
         {

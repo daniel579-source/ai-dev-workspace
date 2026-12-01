@@ -30,7 +30,7 @@
 | `LlmQuery\` | 下面 0.2 發佈的量測程式（免安裝） | 129 MB | 三 |
 | `llm-query\` | `validation\llm-query\`（虛構題目與虛構案件 LOG） | 64 KB | 三 |
 | `models\qwen3-4b-cpu-int4\` | `D:\_case\models\qwen3-4b-cpu-int4\`（ADR-0013；來源見 `validation/README.md`） | 2.7 GB | 三 |
-| `baseline\` | `validation\results\llm-query-55-r6-main-dev-pc.md`、`-r6-holdout4-`、`-r7-words-`、`-r7-words2-` 四個 md，以及同名的 `*-qwen-dev-pc.json` | 小 | 三（對照） |
+| `baseline\` | `validation\results\llm-query-55-r6-main-dev-pc.md`、`-r6-holdout4-`、`-r7-words-`、`-r7-words2-` 四個 md，以及每題輸出的 JSON：`llm-query-55-r5-main-qwen-dev-pc.json`、`-r5-holdout4-`、`-r7-words-`、`-r7-words2-qwen-dev-pc.json`（r6 報告第 1 列「只用提示詞」就是第五輪的結果） | 小 | 三（對照） |
 
 合計約 7 GB。筆電要有約 **35 GB** 可用空間：A 類約 25 GB，加上這些檔案與 LLM 結果。
 

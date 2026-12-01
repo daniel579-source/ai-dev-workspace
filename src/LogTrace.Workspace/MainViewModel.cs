@@ -183,6 +183,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ---- 事件清單與原始 LOG ----
 
+    /// <summary>系統剩餘記憶體（ADR-0031 第 4 點）；測試時替換。</summary>
+    public ISystemMemory SystemMemory { get; set; } = new WindowsSystemMemory();
+
+    /// <summary>系統剩餘記憶體低於這個值時，停止匯入、搜尋、建立索引（ADR-0031 第 4 點，4 GB）。</summary>
+    public long MemoryThresholdBytes { get; set; } = MemoryGuard.DefaultThresholdBytes;
+
+    CancellationTokenSource? _importCts;
+
+    /// <summary>
+    /// 關閉程式時：取消所有背景工作（搜尋、匯入、建立索引；ADR-0031 第 5 點）。不等待。
+    /// </summary>
+    public void CancelAll()
+    {
+        try { _searchCts?.Cancel(); } catch (ObjectDisposedException) { }
+        try { _importCts?.Cancel(); } catch (ObjectDisposedException) { }
+        try { _indexCts?.Cancel(); } catch (ObjectDisposedException) { }
+    }
+
     /// <summary>事件清單（虛擬：列在顯示時才從案件資料庫讀取，ADR-0031 第 1 點）。</summary>
     public EventListView Events { get; } = new();
 
@@ -696,6 +714,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _stalls = [];
         ClearKnowledge();
         UpdateTimeTexts();
+        MemoryRelease.Compact(); // 歸還記憶體（ADR-0031 第 6 點）
     }
 
     // ---- 匯入的命令 ----
@@ -713,9 +732,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsBusy = true;
         Status = "匯入中…";
         PreparedImport? prepared = null;
+        using var cts = _importCts = new CancellationTokenSource();
+        using var guard = MemoryGuard.Watch(SystemMemory, MemoryThresholdBytes, cts); // ADR-0031 第 4 點
         try
         {
-            prepared = await Task.Run(() => c.PrepareImport(source));
+            prepared = await Task.Run(() => c.PrepareImport(source, cts.Token));
             IReadOnlySet<string> useNew = new HashSet<string>();
             if (prepared.Conflicts.Count > 0)
             {
@@ -728,7 +749,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
             var p = prepared;
             StopIndexBuild(); // 案件內容將改變
-            var result = await Task.Run(() => c.ApplyImport(p, useNew));
+            var result = await Task.Run(() => c.ApplyImport(p, useNew, cts.Token));
             await LoadEventsAsync(c);
             Status = Summarize(result);
             if (await CollectFlowsAsync() is { Length: > 0 } flows) Status += flows; // ADR-0024：匯入後自動計入正常流程樣本
@@ -738,8 +759,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             Status = "匯入失敗：" + ex.Message;
         }
+        catch (OperationCanceledException)
+        {
+            // 匯入只在最後一次寫入案件資料庫，中途停止時案件維持匯入前的狀態
+            Status = (guard.Tripped ? guard.Describe("匯入") : "已停止匯入。") + "案件維持匯入前的狀態。";
+            if (_case == c) StartIndexBuild(c);
+        }
         finally
         {
+            _importCts = null;
             prepared?.Dispose();
             IsBusy = false;
         }

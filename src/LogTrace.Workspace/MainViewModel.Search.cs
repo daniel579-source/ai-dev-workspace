@@ -240,6 +240,7 @@ public sealed partial class MainViewModel
         var c = _case!;
         var previous = SearchStatus;
         using var cts = _searchCts = new CancellationTokenSource();
+        using var guard = MemoryGuard.Watch(SystemMemory, MemoryThresholdBytes, cts); // ADR-0031 第 4 點
         IsBusy = true;
         IsSearching = true;
         SearchProgress = 0;
@@ -255,7 +256,8 @@ public sealed partial class MainViewModel
             }
             catch (OperationCanceledException)
             {
-                SearchStatus = _lastQuery is null ? "已取消搜尋。" : $"已取消搜尋；以下仍是上一次的結果。{previous}";
+                var why = guard.Tripped ? guard.Describe("搜尋") : "已取消搜尋。";
+                SearchStatus = _lastQuery is null ? why : $"{why}以下仍是上一次的結果。{previous}";
                 return;
             }
             catch (ArgumentException ex)

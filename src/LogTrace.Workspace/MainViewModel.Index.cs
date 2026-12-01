@@ -34,6 +34,7 @@ public sealed partial class MainViewModel
         StopIndexBuild();
         c.Index.DiskLimitRatio = IndexDiskLimitRatio;
         var cts = _indexCts = new CancellationTokenSource();
+        var guard = MemoryGuard.Watch(SystemMemory, MemoryThresholdBytes, cts); // ADR-0031 第 4 點
         // 進度回報是非同步送達的（沒有畫面執行緒時在執行緒集區）：完成之後才到的進度一律忽略，不蓋掉最後的狀態
         var gate = new object();
         bool finished = false;
@@ -60,11 +61,16 @@ public sealed partial class MainViewModel
             }
             catch (OperationCanceledException)
             {
-                return;
+                if (!guard.Tripped) return;
+                status = "全文索引：" + guard.Describe("建立") + "已建好的日期保留，其餘以掃描搜尋；可以按「重建索引」再試";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
             {
                 status = "全文索引：建立失敗（" + ex.Message + "），以掃描搜尋";
+            }
+            finally
+            {
+                guard.Dispose();
             }
             void Done()
             {

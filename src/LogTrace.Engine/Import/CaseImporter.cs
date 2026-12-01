@@ -224,14 +224,13 @@ internal static class CaseImporter
             }
         }
 
-        // 重新解析：參與查詢的檔案，以及這次新放進來的版本（記錄編碼與事件數）
-        var events = Reparse(files, f => f.Active || f.ImportId == record.Id, rawFolder, plant, correction, ct);
+        // 重新解析：參與查詢的檔案，以及這次新放進來的版本（記錄編碼與事件數）；事件分批寫進暫存資料庫（ADR-0031 第 9 點）
+        using var events = Reparse(files, f => f.Active || f.ImportId == record.Id, caseFolder, plant, correction, ct);
 
         audit.Insert(0, AuditEntry.Now("匯入", record.SourcePath,
             $"{record.SourceKind}；{prepared.Items.Count} 個檔案：新增 {added}、相同略過 {prepared.Items.Count(i => i.Kind == ImportItemKind.Identical)}、" +
             $"自動改用較完整的新檔 {extended}、衝突改用新檔 {usedNew}、衝突保留舊檔 {keptOld}；事件 {events.Count} 筆"));
-        var (fields, effects) = new FieldExtractor(plant.ParseRules).ExtractAllWithEffects(events);
-        store.SaveImport(record, files, events, fields, effects, audit);
+        store.SaveImport(record, files, events, new FieldExtractor(plant.ParseRules), audit, ct);
         prepared.Applied = true;
 
         return new ImportResult(prepared.Items.Count, added, prepared.Items.Count(i => i.Kind == ImportItemKind.Identical), extended,
@@ -239,38 +238,55 @@ internal static class CaseImporter
     }
 
     /// <summary>
-    /// 依廠別設定解析 files 中符合 include 的檔案（更新其編碼、事件數、無法解析），參與查詢的檔案依 ADR-0004 排序並編事件序號。
+    /// 依廠別設定解析 files 中符合 include 的檔案（更新其編碼、事件數、無法解析），參與查詢的檔案依 ADR-0004 排序（<see cref="Stage"/>）。
+    /// 一次只把一條紀錄（同一日期、模組、Logger 的所有輪替檔）放進記憶體，事件寫進案件資料夾 staging\ 的暫存資料庫（ADR-0031 第 9 點）。
     /// files 會被就地更新。
     /// </summary>
-    static List<LogEvent> Reparse(List<StoredFile> files, Func<StoredFile, bool> include, string rawFolder, PlantConfig plant,
+    static StagedEvents Reparse(List<StoredFile> files, Func<StoredFile, bool> include, string caseFolder, PlantConfig plant,
         TimeCorrection correction, CancellationToken ct)
     {
-        var parsed = new List<(StoredFile File, IReadOnlyList<ParsedEvent> Events)>();
-        for (int i = 0; i < files.Count; i++)
+        var rawFolder = Path.Combine(caseFolder, Cases.Case.RawFolderName);
+        IReadOnlyList<ParsedEvent> Parse(int i)
         {
             ct.ThrowIfCancellationRequested();
             var f = files[i];
-            if (!include(f)) continue;
             // 廠別設定有指定編碼時以指定為準，否則自動判斷（O-002）
             var bytes = File.ReadAllBytes(Path.Combine(rawFolder, f.StoragePath));
             var result = LogRecordParser.Parse(bytes, plant.EncodingFor(f.Module, f.Logger) ?? LogEncoding.Detect(bytes));
-            files[i] = f = f with { Encoding = result.Encoding, EventCount = result.Events.Count, Unparsable = result.Unparsable };
-            if (f.Active) parsed.Add((f, result.Events));
+            files[i] = f with { Encoding = result.Encoding, EventCount = result.Events.Count, Unparsable = result.Unparsable };
+            return result.Events;
         }
-        return Sequence(parsed, plant, correction);
+
+        // 不參與查詢的版本只記錄編碼與事件數
+        for (int i = 0; i < files.Count; i++)
+            if (include(files[i]) && !files[i].Active) Parse(i);
+
+        var active = Enumerable.Range(0, files.Count).Where(i => include(files[i]) && files[i].Active).ToList();
+        var staged = new StagedEvents(Path.Combine(caseFolder, StagingFolderName));
+        try
+        {
+            Stage(active, files, Parse, plant, correction, staged);
+            return staged;
+        }
+        catch
+        {
+            staged.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
     /// 以廠別設定與時間偏移量重建案件的事件（套用新版廠別設定，ADR-0006 第 8 點；修改偏移量，ADR-0003 第 5 點）：
-    /// 重新解碼、排序、編事件序號，重新抽出解析欄位與效果。原始檔複本不變；穩定識別碼不變，事件序號可能改變。
+    /// 重新解碼、排序、編事件序號，重新抽出解析欄位與效果，並以單一交易寫入案件（含案件資訊與稽核紀錄）。
+    /// 事件分批排序，不把整個案件放進記憶體（ADR-0031 第 9 點）。原始檔複本不變；穩定識別碼不變，事件序號可能改變。
     /// </summary>
-    public static (List<StoredFile> Files, List<LogEvent> Events, List<EventField> Fields, List<EventEffect> Effects) Rebuild(
-        string caseFolder, PlantConfig plant, TimeCorrection correction, IEventStore store, CancellationToken ct)
+    /// <param name="audit">依事件數產生稽核紀錄。</param>
+    public static void Rebuild(string caseFolder, PlantConfig plant, TimeCorrection correction, IEventStore store, CaseInfo info,
+        string? snapshotJson, string? sourcePath, Func<long, AuditEntry> audit, CancellationToken ct)
     {
         var files = store.GetFiles().ToList();
-        var events = Reparse(files, f => f.Active, Path.Combine(caseFolder, Cases.Case.RawFolderName), plant, correction, ct);
-        var (fields, effects) = new FieldExtractor(plant.ParseRules).ExtractAllWithEffects(events);
-        return (files, events, fields, effects);
+        using var events = Reparse(files, f => f.Active, caseFolder, plant, correction, ct);
+        store.Rebuild(files, events, new FieldExtractor(plant.ParseRules), info, snapshotJson, sourcePath, audit(events.Count), ct);
     }
 
     /// <summary>把來源檔放進案件：壓縮檔解開的暫存檔直接搬移，資料夾來源則複製。兩者都以準備時的雜湊確認。</summary>
@@ -341,20 +357,36 @@ internal static class CaseImporter
     /// 改用後面第一筆有效事件的時間，依行號排在它之前；整條紀錄都沒有有效時間時，用日期資料夾的 00:00。
     /// 時間偏移量（ADR-0003 第 5 點）：排序與顯示使用校正後的時間（加上該模組的偏移量），偏移量不為 0 時標示「已校正」。
     /// 「時間倒退」以 LOG 記錄的時間判斷（同一條紀錄的偏移量相同，結果不變）；「同時間戳記」以校正後的時間判斷。
+    /// 排序在 SQLite 中進行（<see cref="StagedEvents"/>）：這裡逐條紀錄判斷旗標與時間，依原本的順序加入暫存，
+    /// 排序鍵為校正後的時間、模組順位、檔案排序鍵（模組、Logger、日期資料夾、StreamKey）的順位、行號，最後是加入的順序，
+    /// 與原本整批排序的結果相同；「同時間戳記」在寫入案件時加上。
     /// </summary>
-    static List<LogEvent> Sequence(List<(StoredFile File, IReadOnlyList<ParsedEvent> Events)> parsed, PlantConfig plant, TimeCorrection correction)
+    static void Stage(List<int> active, List<StoredFile> files, Func<int, IReadOnlyList<ParsedEvent>> parse, PlantConfig plant,
+        TimeCorrection correction, StagedEvents staged)
     {
-        var rows = new List<(DateTime Time, int ModuleRank, StoredFile File, ParsedEvent Event, EventFlags Flags)>();
-        foreach (var stream in parsed.GroupBy(p => (p.File.DayFolder, p.File.Module, p.File.Logger)))
+        var keys = active.Select(i => (files[i].Module, files[i].Logger, files[i].DayFolder, files[i].StreamKey)).Distinct()
+            .OrderBy(k => k.Module, StringComparer.Ordinal)
+            .ThenBy(k => k.Logger, StringComparer.Ordinal)
+            .ThenBy(k => k.DayFolder, StringComparer.Ordinal)
+            .ThenBy(k => k.StreamKey, StringComparer.Ordinal)
+            .ToList();
+        var keyRank = new Dictionary<(string, string, string, string), int>();
+        for (int r = 0; r < keys.Count; r++) keyRank[keys[r]] = r;
+
+        foreach (var stream in active.GroupBy(i => (files[i].DayFolder, files[i].Module, files[i].Logger)))
         {
-            var all = stream.OrderBy(p => p.File.StreamKey, StringComparer.Ordinal)
-                .SelectMany(p => p.Events.Select(e => (p.File, Event: e))).ToList();
+            // 一次只放一條紀錄
+            var all = stream.OrderBy(i => files[i].StreamKey, StringComparer.Ordinal)
+                .SelectMany(i => parse(i).Select(e => (FileNo: i, Event: e))).ToList();
             DateTime lastValid = all.Where(x => (x.Event.Flags & EventFlags.TimeInvalid) == 0).Select(x => (DateTime?)x.Event.Timestamp).FirstOrDefault()
                 ?? DayStart(stream.Key.DayFolder);
             bool sawValid = false;
             var offset = correction.For(stream.Key.Module);
-            foreach (var (file, e) in all)
+            var moduleRank = plant.ModuleRank(stream.Key.Module);
+            bool known = plant.IsKnownLogger(stream.Key.Logger);
+            foreach (var (fileNo, e) in all)
             {
+                var file = files[fileNo];
                 var flags = e.Flags;
                 DateTime time;
                 if ((flags & EventFlags.TimeInvalid) == 0)
@@ -364,45 +396,12 @@ internal static class CaseImporter
                     sawValid = true;
                 }
                 else time = lastValid;
-                if (!plant.IsKnownLogger(file.Logger)) flags |= EventFlags.UnknownKind;
+                if (!known) flags |= EventFlags.UnknownKind;
                 if (offset != TimeSpan.Zero) flags |= EventFlags.Corrected;
-                rows.Add((time + offset, plant.ModuleRank(file.Module), file, e, flags));
+                staged.Add(fileNo, time + offset, moduleRank, keyRank[(file.Module, file.Logger, file.DayFolder, file.StreamKey)],
+                    e, e.Logger.Length > 0 ? e.Logger : file.Logger, flags);
             }
         }
-
-        var ordered = rows
-            .OrderBy(r => r.Time)
-            .ThenBy(r => r.ModuleRank)
-            .ThenBy(r => r.File.Module, StringComparer.Ordinal)
-            .ThenBy(r => r.File.Logger, StringComparer.Ordinal)
-            .ThenBy(r => r.File.DayFolder, StringComparer.Ordinal)
-            .ThenBy(r => r.File.StreamKey, StringComparer.Ordinal)
-            .ThenBy(r => r.Event.LineStart)
-            .ToList();
-
-        // 「同時間戳記」只看有效的時間：時間為沿用的事件不算，避免把沿用的時間誤當成同時發生
-        var validPerTime = ordered.Where(r => (r.Flags & EventFlags.TimeInvalid) == 0)
-            .GroupBy(r => r.Time).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
-
-        var result = new List<LogEvent>(ordered.Count);
-        for (int i = 0; i < ordered.Count; i++)
-        {
-            var (time, _, file, e, flags) = ordered[i];
-            if ((flags & EventFlags.TimeInvalid) == 0 && validPerTime.Contains(time))
-                flags |= EventFlags.SameTimestamp;
-            result.Add(new LogEvent(
-                Sequence: i + 1,
-                Id: new StableEventId(file.Module, file.DayFolder, file.RelativePath, e.LineStart),
-                Timestamp: time,
-                RawTimestamp: e.RawTimestamp,
-                Level: e.Level,
-                Module: file.Module,
-                Logger: e.Logger.Length > 0 ? e.Logger : file.Logger,
-                Message: e.Message,
-                Source: new EventSource(file.RelativePath, e.LineStart, e.LineEnd, e.ByteOffset, e.ByteLength),
-                Flags: flags));
-        }
-        return result;
     }
 
     static DateTime DayStart(string dayFolder) =>

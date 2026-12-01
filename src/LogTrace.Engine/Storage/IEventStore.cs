@@ -59,19 +59,24 @@ public interface IEventStore : IDisposable
     /// <summary>
     /// 以重建的內容取代案件的事件等，並更新案件資訊與稽核紀錄（單一交易）。
     /// snapshotJson 不為 null 時（套用新版廠別設定）一併更新快照與來源路徑。
+    /// 事件依暫存的排序結果寫入，解析欄位與效果以 extractor 分頁產生（ADR-0031 第 9 點）；取消時案件維持原狀。
     /// </summary>
-    void Rebuild(IReadOnlyList<StoredFile> files, IReadOnlyList<LogEvent> events, IReadOnlyList<Parsing.EventField> fields,
-        IReadOnlyList<Parsing.EventEffect> effects, CaseInfo info, string? snapshotJson, string? sourcePath, AuditEntry audit);
+    void Rebuild(IReadOnlyList<StoredFile> files, StagedEvents events, Parsing.FieldExtractor extractor, CaseInfo info,
+        string? snapshotJson, string? sourcePath, AuditEntry audit, CancellationToken ct = default);
 
     /// <summary>
     /// 以單一交易寫入一次匯入：匯入紀錄、案件中所有的檔案版本（取代原本的清單）、重新排序後的全部事件、稽核紀錄。
-    /// 事件以 RelativePath 對應到該路徑目前參與查詢的版本。
+    /// 事件依暫存的排序結果寫入（以檔案在 files 中的位置對應），解析欄位與效果以 extractor 分頁產生（ADR-0031 第 9 點）；
+    /// 取消時案件維持匯入前的狀態。
     /// </summary>
-    void SaveImport(ImportRecord import, IReadOnlyList<StoredFile> files, IReadOnlyList<LogEvent> events,
-        IReadOnlyList<Parsing.EventField> fields, IReadOnlyList<Parsing.EventEffect> effects, IReadOnlyList<AuditEntry> audit);
+    void SaveImport(ImportRecord import, IReadOnlyList<StoredFile> files, StagedEvents events, Parsing.FieldExtractor extractor,
+        IReadOnlyList<AuditEntry> audit, CancellationToken ct = default);
 
-    /// <summary>以新的解析規則重新抽出的欄位與效果取代原本的，並更新案件保存的規則（單一交易）。</summary>
-    void ReplaceFields(IReadOnlyList<Parsing.EventField> fields, IReadOnlyList<Parsing.EventEffect> effects, CaseInfo info, AuditEntry audit);
+    /// <summary>
+    /// 以新的解析規則重新抽出欄位與效果（依事件序號分頁，ADR-0031 第 9 點）取代原本的，並更新案件保存的規則（單一交易）；
+    /// audit 依欄位值的數目產生稽核紀錄。傳回欄位值的數目。
+    /// </summary>
+    long ReplaceFields(Parsing.FieldExtractor extractor, CaseInfo info, Func<long, AuditEntry> audit, CancellationToken ct = default);
 
     /// <summary>補上缺少的搜尋用文字（之前建立的案件）；傳回補上的筆數。</summary>
     int EnsureSearchText();

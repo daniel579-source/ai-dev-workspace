@@ -128,6 +128,58 @@ public sealed class ImportTests : IDisposable
         Assert.Equal(0, c.EventCount);
     }
 
+    // ---- 分批排序（ADR-0031 第 9 點，#241）：事件先寫進案件資料夾 staging\ 的暫存資料庫，完成或取消後刪除 ----
+
+    static bool HasStagedSort(Case c) =>
+        Directory.Exists(Path.Combine(c.Folder, "staging")) &&
+        Directory.EnumerateFiles(Path.Combine(c.Folder, "staging"), "sort-*", SearchOption.AllDirectories).Any();
+
+    [Fact]
+    public void 匯入與時間校正完成後_暫存排序資料庫已刪除()
+    {
+        using var c = _library.Create("案件一", PlantConfig.Default);
+        c.Import(TempFolder.Fixture("multi-day"));
+        Assert.False(HasStagedSort(c));
+        Assert.False(Directory.Exists(Path.Combine(c.Folder, "staging")));
+
+        c.SetTimeCorrection(TimeCorrection.Create(TimeSpan.Zero, [KeyValuePair.Create("PLC", TimeSpan.FromSeconds(3))]));
+        Assert.False(HasStagedSort(c));
+    }
+
+    [Fact]
+    public void 重新排序時取消_案件維持原狀_暫存排序資料庫已刪除()
+    {
+        using var c = _library.Create("案件一", PlantConfig.Default);
+        c.Import(TempFolder.Fixture("multi-day"));
+        var before = AllEvents(c);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            c.SetTimeCorrection(TimeCorrection.Create(TimeSpan.Zero, [KeyValuePair.Create("PLC", TimeSpan.FromSeconds(3))]), cts.Token));
+
+        Assert.Equal(before, AllEvents(c));
+        Assert.Equal(TimeCorrection.None, c.Info.Correction);
+        Assert.False(HasStagedSort(c));
+    }
+
+    [Fact]
+    public void 匯入兩次_序號依全部事件重新編排_與一次匯入相同()
+    {
+        using var once = _library.Create("一次", PlantConfig.Default);
+        once.Import(TempFolder.Fixture("multi-day"));
+        using var twice = _library.Create("兩次", PlantConfig.Default);
+        twice.Import(TempFolder.Fixture("two-modules"));
+        twice.Import(TempFolder.Fixture("multi-day"));
+
+        var all = AllEvents(twice);
+        Assert.Equal(Enumerable.Range(1, all.Count).Select(i => (long)i), all.Select(e => e.Sequence));
+        Assert.True(all.Zip(all.Skip(1)).All(p => p.First.Timestamp <= p.Second.Timestamp));
+        // multi-day 的事件在兩個案件中的相對順序相同
+        var ids = AllEvents(once).Select(e => e.Id).ToHashSet();
+        Assert.Equal(AllEvents(once).Select(e => e.Id), all.Where(e => ids.Contains(e.Id)).Select(e => e.Id));
+    }
+
     [Fact]
     public void 案件名稱重複時_建立不同的案件資料夾()
     {

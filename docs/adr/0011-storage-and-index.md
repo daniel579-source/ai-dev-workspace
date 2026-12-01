@@ -2,6 +2,7 @@
 
 - 日期：2026-10-16
 - 狀態：已接受（**待實測**）
+- 2026-12-01 補充：記憶體中只保留每筆事件的精簡資料，內容依需要從 SQLite 讀取，見 ADR-0031（記憶體用量、搜尋邊找邊顯示）。
 - 確認者：repo owner（daniel579-source）
 - 對應 ticket：Wayfinder「儲存與索引候選方案比較」
 - 研究文件：[`docs/research/storage-index-candidates.md`（`research/storage-index` 分支）](https://github.com/daniel579-source/ai-dev-workspace/blob/research/storage-index/docs/research/storage-index-candidates.md)（不合併到 `main`）

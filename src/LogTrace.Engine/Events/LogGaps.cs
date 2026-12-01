@@ -29,7 +29,14 @@ public static class LogGaps
     /// <param name="events">案件的所有事件（時間為時間軸使用的時間，也就是校正後的時間）。</param>
     /// <param name="thresholds">模組 → 秒數（模組名稱不分大小寫）；沒有列出的模組使用預設值。</param>
     /// <returns>依開始時間、模組排序。</returns>
-    public static IReadOnlyList<LogGap> Find(IEnumerable<LogEvent> events, IEnumerable<KeyValuePair<string, int>>? thresholds = null)
+    public static IReadOnlyList<LogGap> Find(IEnumerable<LogEvent> events, IEnumerable<KeyValuePair<string, int>>? thresholds = null) =>
+        Find(events.Select(e => (e.Module, e.Timestamp)), thresholds);
+
+    /// <summary>以每筆事件的模組與時間計算（精簡資料，ADR-0031）。</summary>
+    public static IReadOnlyList<LogGap> Find(EventIndex index, IEnumerable<KeyValuePair<string, int>>? thresholds = null) =>
+        Find(Enumerable.Range(0, index.Count).Select(i => (index.ModuleAt(i), index.TimeAt(i))), thresholds);
+
+    static IReadOnlyList<LogGap> Find(IEnumerable<(string Module, DateTime Timestamp)> events, IEnumerable<KeyValuePair<string, int>>? thresholds)
     {
         var limits = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var (module, seconds) in thresholds ?? []) limits.TryAdd(module.Trim(), seconds);

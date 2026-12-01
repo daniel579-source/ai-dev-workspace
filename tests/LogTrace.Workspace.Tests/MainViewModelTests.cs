@@ -44,7 +44,7 @@ public sealed class MainViewModelTests : IDisposable
 
         Assert.Equal([1L, 2, 3, 4, 5], _vm.Events.Select(e => e.Sequence));
         Assert.Equal("[A-02][Station_Status_Change] => 在席 = OFF", _vm.Events[0].Message);
-        Assert.Same(_vm.Events[0], _vm.SelectedEvent);
+        Assert.Equal(_vm.Events[0], _vm.SelectedEvent); // 虛擬清單的列物件會重建，依序號判斷相同（ADR-0031）
         Assert.Contains("已匯入 1 個檔案（新增 1）", _vm.Status);
         Assert.Contains("案件共 5 筆事件", _vm.Status);
         Assert.False(_vm.IsBusy);

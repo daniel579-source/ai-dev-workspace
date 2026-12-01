@@ -110,7 +110,26 @@ public interface IEventStore : IDisposable
     long GetEventCount();
     IReadOnlyList<LogEvent> GetEvents(long fromSequence, int maxCount);
 
+    /// <summary>以另一條唯讀連線讀取事件（ADR-0031）；呼叫端負責 Dispose。</summary>
+    IEventReader OpenEventReader();
+
+    /// <summary>所有事件的精簡資料（ADR-0031 第 1 點）。</summary>
+    EventIndex LoadEventIndex();
+
+    /// <summary>事件中出現的 Logger 與等級（不含空白），依字元排序。</summary>
+    (IReadOnlyList<string> Loggers, IReadOnlyList<string> Levels) GetLoggersAndLevels();
+
+    /// <summary>穩定識別碼對應的事件序號；沒有時為 null。</summary>
+    long? FindSequence(StableEventId id);
+
     /// <summary>所有檔案版本（含不參與查詢的舊版本）。</summary>
     IReadOnlyList<StoredFile> GetFiles();
     IReadOnlyList<ImportRecord> GetImports();
+}
+
+/// <summary>依事件序號讀取事件的唯讀連線（執行緒安全）。</summary>
+public interface IEventReader : IDisposable
+{
+    /// <summary>從指定事件序號起，依序號遞增讀取事件。</summary>
+    IReadOnlyList<LogEvent> GetEvents(long fromSequence, int maxCount);
 }

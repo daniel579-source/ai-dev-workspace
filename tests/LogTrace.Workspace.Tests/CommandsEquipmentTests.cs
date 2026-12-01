@@ -77,7 +77,7 @@ public sealed class CommandsEquipmentTests : IDisposable
 
         _vm.GoToCommandEventCommand.Execute(_vm.CommandEvents[3]);
         Assert.Equal(At(45), _vm.CurrentTime);
-        Assert.Same(_vm.CommandEvents[3], _vm.SelectedEvent);
+        Assert.Equal(_vm.CommandEvents[3], _vm.SelectedEvent); // 虛擬清單的列物件會重建，依序號判斷相同（ADR-0031）
     }
 
     [Fact]

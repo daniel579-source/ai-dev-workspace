@@ -85,34 +85,23 @@ public sealed partial class MainViewModel
     /// </summary>
     public void SeekTime(DateTime time)
     {
-        if (_allRows.Count == 0) return;
+        var index = Index;
+        if (index.Count == 0) return;
         // 限制在案件範圍內；第一筆事件之前表示「案件開始」（所有元素都是未知）
-        var first = _allRows[0].Event.Timestamp;
+        var first = index.TimeAt(0);
         time = time < first ? first.AddTicks(-1) : time > Timeline.End ? Timeline.End : time;
-        var all = LastAtOrBefore(_allRows, time);
-        var visible = LastAtOrBefore(Events, time);
+        int all = index.CountAtOrBefore(time) - 1;
+        int visible = Events.LastAtOrBefore(time);
         _settingMoment = true;
         try
         {
-            SelectedEvent = visible;
+            SelectedEvent = visible < 0 ? null : Events[visible];
         }
         finally
         {
             _settingMoment = false;
         }
-        ApplyMoment(time, all?.Sequence ?? 0);
-    }
-
-    static EventRowViewModel? LastAtOrBefore(IList<EventRowViewModel> rows, DateTime time)
-    {
-        int lo = 0, hi = rows.Count;
-        while (lo < hi)
-        {
-            int mid = (lo + hi) / 2;
-            if (rows[mid].Event.Timestamp <= time) lo = mid + 1;
-            else hi = mid;
-        }
-        return lo == 0 ? null : rows[lo - 1];
+        ApplyMoment(time, all < 0 ? 0 : index.SequenceAt(all));
     }
 
     /// <summary>載入案件後：狀態變化的事件與時間軸。</summary>
@@ -120,11 +109,11 @@ public sealed partial class MainViewModel
         IEnumerable<Stall>? stalls = null)
     {
         _changes = changes.Distinct().Order().ToArray();
-        Timeline.Load(_allRows, _changes, alarms, Modules.ToList(), gaps, stalls);
+        Timeline.Load(Index, _changes, alarms, Modules.ToList(), gaps, stalls);
         LoadCommands();
         IsPlaying = false;
         FocusedElement = null;
-        if (_allRows.Count > 0) ApplyMoment(_allRows[0].Event.Timestamp, _allRows[0].Sequence);
+        if (Index.Count > 0) ApplyMoment(Index.TimeAt(0), Index.SequenceAt(0));
     }
 
     void ClearMoment()
@@ -141,12 +130,12 @@ public sealed partial class MainViewModel
         UnmappedNearby.Clear();
     }
 
-    /// <summary>目前可以移動到的事件序號：「只看這個元素」或搜尋中時只限顯示中的事件。</summary>
-    HashSet<long>? VisibleSequences => Events.Count == _allRows.Count ? null : Events.Select(e => e.Sequence).ToHashSet();
+    /// <summary>可以移動到的事件：「只看這個元素」或搜尋中時只限顯示中的事件。</summary>
+    bool IsVisible(long sequence) => !Events.IsFiltered || Events.ContainsSequence(sequence);
 
     void MoveTo(long sequence)
     {
-        if (_allRows.FirstOrDefault(r => r.Sequence == sequence) is { } row) SelectedEvent = row;
+        if (Index.IndexOf(sequence) is var position and >= 0) SelectedEvent = Row(position);
     }
 
     // ---- 方向鍵（ADR-0008 第 1 點） ----
@@ -155,9 +144,8 @@ public sealed partial class MainViewModel
     [RelayCommand]
     void NextChange()
     {
-        var visible = VisibleSequences;
         foreach (var s in _changes)
-            if (s > _momentSequence && (visible is null || visible.Contains(s)))
+            if (s > _momentSequence && IsVisible(s))
             {
                 MoveTo(s);
                 return;
@@ -169,9 +157,8 @@ public sealed partial class MainViewModel
     [RelayCommand]
     void PreviousChange()
     {
-        var visible = VisibleSequences;
         for (int i = _changes.Length - 1; i >= 0; i--)
-            if (_changes[i] < _momentSequence && (visible is null || visible.Contains(_changes[i])))
+            if (_changes[i] < _momentSequence && IsVisible(_changes[i]))
             {
                 MoveTo(_changes[i]);
                 return;
@@ -183,18 +170,18 @@ public sealed partial class MainViewModel
     [RelayCommand]
     void NextEvent()
     {
-        var next = Events.FirstOrDefault(e => e.Sequence > _momentSequence);
-        if (next is null) Status = "已經是最後一筆事件。";
-        else SelectedEvent = next;
+        int next = Events.FirstAfter(_momentSequence);
+        if (next >= Events.Count) Status = "已經是最後一筆事件。";
+        else SelectedEvent = Events[next];
     }
 
     /// <summary>Shift＋←：上一筆事件（顯示中的）。</summary>
     [RelayCommand]
     void PreviousEvent()
     {
-        var previous = Events.LastOrDefault(e => e.Sequence < _momentSequence);
-        if (previous is null) Status = "已經是第一筆事件。";
-        else SelectedEvent = previous;
+        int previous = Events.LastBefore(_momentSequence);
+        if (previous < 0) Status = "已經是第一筆事件。";
+        else SelectedEvent = Events[previous];
     }
 
     /// <summary>Home：案件開頭（顯示中的第一筆）。</summary>
@@ -217,7 +204,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     void TogglePlay()
     {
-        if (_allRows.Count == 0) return;
+        if (Index.Count == 0) return;
         if (!IsPlaying && CurrentTime >= Timeline.End) SeekTime(Timeline.Start);
         IsPlaying = !IsPlaying;
     }
@@ -244,8 +231,8 @@ public sealed partial class MainViewModel
     DateTime? NextChangeTime(DateTime now)
     {
         foreach (var s in _changes)
-            if (s > _momentSequence && _allRows.FirstOrDefault(r => r.Sequence == s) is { } row && row.Event.Timestamp > now)
-                return row.Event.Timestamp;
+            if (s > _momentSequence && Index.TimeOf(s) is { } t && t > now)
+                return t;
         return null;
     }
 

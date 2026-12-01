@@ -738,9 +738,97 @@ public sealed class SqliteEventStore : IEventStore
         return (long)cmd.ExecuteScalar()!;
     }
 
-    public IReadOnlyList<LogEvent> GetEvents(long fromSequence, int maxCount)
+    public IReadOnlyList<LogEvent> GetEvents(long fromSequence, int maxCount) => ReadEvents(_conn, fromSequence, maxCount);
+
+    /// <summary>以另一條唯讀連線讀取事件（ADR-0031：畫面分頁讀取與背景工作可以同時進行）。</summary>
+    public IEventReader OpenEventReader() => new Reader(OpenReadOnly());
+
+    sealed class Reader(SqliteConnection conn) : IEventReader
+    {
+        readonly object _lock = new();
+
+        public IReadOnlyList<LogEvent> GetEvents(long fromSequence, int maxCount)
+        {
+            lock (_lock) return ReadEvents(conn, fromSequence, maxCount);
+        }
+
+        public void Dispose()
+        {
+            lock (_lock) conn.Dispose();
+        }
+    }
+
+    public EventIndex LoadEventIndex()
+    {
+        var fileIndex = new Dictionary<long, int>();
+        var modules = new List<string>();
+        var paths = new List<string>();
+        using (var files = _conn.CreateCommand())
+        {
+            files.CommandText = "SELECT file_id, module, rel_path FROM files ORDER BY file_id";
+            using var r = files.ExecuteReader();
+            while (r.Read())
+            {
+                fileIndex[r.GetInt64(0)] = modules.Count;
+                modules.Add(r.GetString(1));
+                paths.Add(r.GetString(2));
+            }
+        }
+        int n = checked((int)GetEventCount());
+        var seq = new long[n];
+        var ticks = new long[n];
+        var file = new int[n];
+        var flags = new int[n];
+        int i = 0;
+        using (var cmd = _conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT seq, ts, file_id, flags FROM events ORDER BY seq";
+            using var r = cmd.ExecuteReader();
+            while (r.Read() && i < n)
+            {
+                seq[i] = r.GetInt64(0);
+                ticks[i] = r.GetInt64(1);
+                file[i] = fileIndex[r.GetInt64(2)];
+                flags[i] = r.GetInt32(3);
+                i++;
+            }
+        }
+        return new EventIndex(seq, ticks, file, flags, [.. modules], [.. paths], i);
+    }
+
+    public (IReadOnlyList<string> Loggers, IReadOnlyList<string> Levels) GetLoggersAndLevels()
+    {
+        List<string> Distinct(string column)
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.CommandText = $"SELECT DISTINCT {column} FROM events WHERE {column} <> ''";
+            using var r = cmd.ExecuteReader();
+            var list = new List<string>();
+            while (r.Read()) list.Add(r.GetString(0));
+            list.Sort(StringComparer.Ordinal);
+            return list;
+        }
+        return (Distinct("logger"), Distinct("level"));
+    }
+
+    public long? FindSequence(StableEventId id)
     {
         using var cmd = _conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT e.seq FROM events e JOIN files f ON f.file_id = e.file_id
+            WHERE f.module = $m AND f.day_folder = $d AND f.rel_path = $p AND e.line_start = $l
+            ORDER BY e.seq LIMIT 1
+            """;
+        cmd.Parameters.AddWithValue("$m", id.Module);
+        cmd.Parameters.AddWithValue("$d", id.DayFolder);
+        cmd.Parameters.AddWithValue("$p", id.RelativePath);
+        cmd.Parameters.AddWithValue("$l", id.LineStart);
+        return cmd.ExecuteScalar() is long seq ? seq : null;
+    }
+
+    static List<LogEvent> ReadEvents(SqliteConnection conn, long fromSequence, int maxCount)
+    {
+        using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             SELECT e.seq, f.module, f.day_folder, f.rel_path, e.line_start, e.line_end, e.byte_offset, e.byte_len,
                    e.ts, e.raw_ts, e.level, e.logger, e.message, e.flags

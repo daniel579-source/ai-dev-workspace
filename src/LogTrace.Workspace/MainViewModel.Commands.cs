@@ -45,8 +45,8 @@ public sealed partial class MainViewModel
     {
         CommandEvents.Clear();
         if (value is null || _case is null) return;
-        var seqs = _case.FindSequences([FieldKinds.Command], [value.Id]).ToHashSet();
-        foreach (var r in _allRows.Where(r => seqs.Contains(r.Sequence))) CommandEvents.Add(r);
+        foreach (var position in _case.FindSequences([FieldKinds.Command], [value.Id]).Select(Index.IndexOf).Where(p => p >= 0).Order())
+            CommandEvents.Add(Row(position));
         // 選取目前時刻執行這個命令的搬送機（沒有時不選）；開啟跟隨時切換到它的樓層（ADR-0006 第 13 點）
         if (Playback.State.Commands.TryGetValue(value.Id, out var c) && !c.IsFinished && c.Vehicle is { } vehicle)
             Playback.SelectElementById(vehicle);
@@ -91,10 +91,11 @@ public sealed partial class MainViewModel
     void UpdateUnmappedNearby()
     {
         UnmappedNearby.Clear();
-        if (_case is null || CurrentTime is not { } now || _allRows.Count == 0) return;
-        var from = LastAtOrBefore(_allRows, now - TimelineViewModel.DetailHalfWidth.Add(TimeSpan.FromTicks(1)));
-        var to = LastAtOrBefore(_allRows, now + TimelineViewModel.DetailHalfWidth);
-        long fromSeq = from is null ? _allRows[0].Sequence : from.Sequence + 1, toSeq = to?.Sequence ?? 0;
+        var index = Index;
+        if (_case is null || CurrentTime is not { } now || index.Count == 0) return;
+        int from = index.CountAtOrBefore(now - TimelineViewModel.DetailHalfWidth.Add(TimeSpan.FromTicks(1))) - 1;
+        int to = index.CountAtOrBefore(now + TimelineViewModel.DetailHalfWidth) - 1;
+        long fromSeq = from < 0 ? index.SequenceAt(0) : index.SequenceAt(from) + 1, toSeq = to < 0 ? 0 : index.SequenceAt(to);
         if (toSeq < fromSeq) return;
         var aliases = Playback.Elements.SelectMany(e => e.Model.Aliases ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var totals = _identifierTotals.ToLookup(x => x.Value, StringComparer.OrdinalIgnoreCase);

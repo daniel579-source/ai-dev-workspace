@@ -113,7 +113,7 @@ public sealed partial class MainViewModel
             await Task.Run(() => c.SetTimeCorrection(correction));
             UpdateTimeTexts();
             await LoadEventsAsync(c);
-            if (selected is { } id && _allRows.FirstOrDefault(r => r.Event.Id == id) is { } row) GoToEvent(row.Sequence);
+            if (selected is { } id && c.FindSequence(id) is { } sequence) GoToEvent(sequence);
             Status = $"已設定時間偏移量：{correction.Describe()}。事件已依校正後的時間重新排序；原始時間保留在詳細資訊中。";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)

@@ -307,14 +307,6 @@ public sealed partial class PlaybackViewModel : ObservableObject
         Message = message;
     }
 
-    /// <summary>載入 Layout 與世界模型；events 用來顯示造成狀態的事件。</summary>
-    public void Load(WorldModel model, LayoutSection layout, IReadOnlyList<LogEvent> events, bool hasStateRules,
-        IReadOnlyList<KeyValuePair<string, string>>? stationModeNames = null, IReadOnlyList<Stall>? stalls = null)
-    {
-        var bySeq = events.ToDictionary(e => e.Sequence);
-        Load(model, layout, s => bySeq.TryGetValue(s, out var e) ? e.Timestamp : null, s => bySeq.GetValueOrDefault(s), hasStateRules, stationModeNames, stalls);
-    }
-
     /// <summary>載入 Layout 與世界模型（ADR-0031：事件不全部放在記憶體）。</summary>
     /// <param name="timeOf">事件序號 → 時間。</param>
     /// <param name="eventOf">事件序號 → 完整事件（顯示造成狀態的事件時讀取）。</param>

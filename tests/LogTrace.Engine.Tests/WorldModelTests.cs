@@ -38,6 +38,28 @@ public sealed class WorldModelTests : IDisposable
     string MessageOf(long? sequence) => _events.Single(e => e.Sequence == sequence).Message;
 
     [Fact]
+    public void 讀取效果時_相同內容的參數與字串共用_內容與資料庫相同()
+    {
+        // ADR-0031 第 3 點（#236）：效果多半重複，共用以減少記憶體
+        var effects = _case.GetEffects();
+        var again = _case.GetEffects();
+        Assert.Equal(again.Count, effects.Count);
+        for (int i = 0; i < effects.Count; i++)
+        {
+            Assert.Equal(again[i].Sequence, effects[i].Sequence);
+            Assert.Equal(again[i].Effect, effects[i].Effect);
+            Assert.Equal(again[i].Params.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => (p.Key, string.Join(",", p.Value))),
+                effects[i].Params.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => (p.Key, string.Join(",", p.Value))));
+        }
+        // 以資料庫中的文字判斷相同（參數順序也相同）
+        var same = effects.GroupBy(e => string.Join(";", e.Params.Select(p => p.Key + "=" + string.Join(",", p.Value))))
+            .Where(g => g.Count() > 1).ToList();
+        Assert.NotEmpty(same);
+        Assert.All(same, g => Assert.All(g, e => Assert.Same(g.First().Params, e.Params)));
+        Assert.All(effects.GroupBy(e => e.Effect), g => Assert.All(g, e => Assert.Same(g.First().Effect, e.Effect)));
+    }
+
+    [Fact]
     public void 回放開始時_所有站點與搬送機都是未知()
     {
         var w = _world.StateAt(0);

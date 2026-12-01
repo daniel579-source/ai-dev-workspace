@@ -698,14 +698,25 @@ public sealed class SqliteEventStore : IEventStore
         cmd.CommandText = "SELECT seq, effect, params FROM event_effects ORDER BY seq, rowid";
         using var r = cmd.ExecuteReader();
         var list = new List<EventEffect>();
+        // 共用相同的字串與相同內容的參數（ADR-0031 第 3 點，#236）：效果多半重複（同一條線的同一種信號），
+        // 每筆各自一份時七天份約 538 MB。參數唯讀，可以共用；對照表讀完即丟棄
+        var strings = new Dictionary<string, string>(StringComparer.Ordinal);
+        var paramsByJson = new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>>(StringComparer.Ordinal);
+        string Share(string s) => strings.TryGetValue(s, out var shared) ? shared : strings[s] = s;
         while (r.Read())
         {
-            var p = JsonSerializer.Deserialize<Dictionary<string, string[]>>(r.GetString(2)) ?? [];
-            // 舊案件的參數可能是舊的欄位種類名稱（ADR-0026）：讀取時對應到新名稱
-            list.Add(new EventEffect(r.GetInt64(0), r.GetString(1),
-                p.GroupBy(kv => Parsing.FieldKinds.Canonical(kv.Key), StringComparer.Ordinal)
-                    .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)[.. g.SelectMany(kv => kv.Value).Distinct()], StringComparer.Ordinal)));
+            var json = r.GetString(2);
+            if (!paramsByJson.TryGetValue(json, out var parameters))
+            {
+                var p = JsonSerializer.Deserialize<Dictionary<string, string[]>>(json) ?? [];
+                // 舊案件的參數可能是舊的欄位種類名稱（ADR-0026）：讀取時對應到新名稱
+                parameters = p.GroupBy(kv => Parsing.FieldKinds.Canonical(kv.Key), StringComparer.Ordinal)
+                    .ToDictionary(g => Share(g.Key), g => (IReadOnlyList<string>)[.. g.SelectMany(kv => kv.Value).Distinct().Select(Share)], StringComparer.Ordinal);
+                paramsByJson[json] = parameters;
+            }
+            list.Add(new EventEffect(r.GetInt64(0), Share(r.GetString(1)), parameters));
         }
+        list.Capacity = list.Count;
         return list;
     }
 

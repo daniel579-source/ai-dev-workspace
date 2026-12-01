@@ -237,9 +237,42 @@ public sealed class SearchIndexTests : IDisposable
         cts.Cancel();
         Assert.ThrowsAny<OperationCanceledException>(() => _case.Search(new SearchQuery { AllOf = ".*", Regex = true }, SearchPath.Auto, null, cts.Token));
 
-        var reported = new List<double>();
-        _case.Search(new SearchQuery { AllOf = "卸貨" }, SearchPath.Auto, new SyncProgress<double>(reported.Add));
-        Assert.Equal(1.0, reported.Max());
+        var batches = new List<SearchBatch>();
+        _case.Search(new SearchQuery { AllOf = "卸貨" }, SearchPath.Auto, batches.Add);
+        Assert.Equal(1.0, batches.Max(b => b.Fraction));
+        Assert.Equal(batches[^1].DaysTotal, batches[^1].DaysDone);
+    }
+
+    // ---- 邊找邊顯示（ADR-0031 第 2 點，#235） ----
+
+    [Theory]
+    [InlineData(SearchPath.ScanOnly)]
+    [InlineData(SearchPath.Auto)]
+    public void 每一批的結果合起來與最後的結果相同_各批不重複且遞增(SearchPath path)
+    {
+        _case.BuildIndex();
+        foreach (var q in new[] { new SearchQuery { AllOf = "卸貨" }, new SearchQuery { AnyOf = "CMD_NO heartbeat" }, new SearchQuery { AllOf = "不存在的字" } })
+        {
+            var batches = new List<SearchBatch>();
+            var outcome = _case.Search(q, path, batches.Add);
+
+            Assert.NotEmpty(batches);
+            Assert.All(batches, b => Assert.Equal(b.Sequences.Order(), b.Sequences));
+            Assert.Equal(outcome.Sequences, batches.SelectMany(b => b.Sequences).Order());
+            Assert.True(batches.Zip(batches.Skip(1)).All(p => p.First.DaysDone <= p.Second.DaysDone && p.First.Fraction <= p.Second.Fraction));
+            Assert.Equal(1.0, batches[^1].Fraction);
+        }
+    }
+
+    [Fact]
+    public void 以解析欄位縮小範圍時_一次送出全部結果()
+    {
+        var batches = new List<SearchBatch>();
+        var outcome = _case.Search(new SearchQuery { AllOf = "heartbeat", FieldKinds = [FieldKinds.Conv], FieldValues = ["A-01"] }, SearchPath.Auto, batches.Add);
+
+        Assert.True(outcome.ByFields);
+        var only = Assert.Single(batches);
+        Assert.Equal(outcome.Sequences, only.Sequences);
     }
 
     /// <summary>同步回報的 IProgress（Progress&lt;T&gt; 會透過同步內容非同步回報）。</summary>

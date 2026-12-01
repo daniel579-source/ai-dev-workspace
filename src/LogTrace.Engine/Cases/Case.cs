@@ -194,11 +194,14 @@ public sealed class Case : IDisposable
     public IReadOnlyList<long> Search(Search.SearchQuery query, CancellationToken ct = default) =>
         Search(query, LogTrace.Engine.Search.SearchPath.Auto, null, ct).Sequences;
 
-    /// <summary>搜尋，並傳回執行方式（索引或掃描的天數）；progress 回報完成的比例。正規表示式語法有誤時丟出 ArgumentException。</summary>
-    public Search.SearchOutcome Search(Search.SearchQuery query, Search.SearchPath path, IProgress<double>? progress, CancellationToken ct = default)
+    /// <summary>
+    /// 搜尋，並傳回執行方式（索引或掃描的天數）；onBatch 在背景執行緒收到每一批完成的結果與進度（邊找邊顯示，ADR-0031 第 2 點）。
+    /// 正規表示式語法有誤時丟出 ArgumentException。
+    /// </summary>
+    public Search.SearchOutcome Search(Search.SearchQuery query, Search.SearchPath path, Action<Search.SearchBatch>? onBatch, CancellationToken ct = default)
     {
         _store.EnsureSearchText();
-        return _store.Search(query, Index, path, progress, ct);
+        return _store.Search(query, Index, path, onBatch, ct);
     }
 
     // ---- 全文索引（ADR-0011 第 1、2、4 點） ----

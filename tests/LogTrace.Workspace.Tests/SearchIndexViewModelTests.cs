@@ -114,7 +114,8 @@ public sealed class SearchIndexViewModelTests : IDisposable
         _vm.CancelSearchCommand.Execute(null);
         await search;
 
-        Assert.Equal("已取消搜尋。", _vm.SearchStatus);
+        Assert.Equal("已取消搜尋。以下是已找到的 0 筆。", _vm.SearchStatus); // ADR-0031 第 2 點：顯示這次已找到的
+        Assert.Empty(_vm.Events);
         Assert.False(_vm.IsSearching);
         Assert.False(_vm.IsBusy);
 
@@ -122,5 +123,44 @@ public sealed class SearchIndexViewModelTests : IDisposable
         _vm.SearchAllOf = "虛構";
         await _vm.SearchCommand.ExecuteAsync(null);
         Assert.Equal(8, _vm.MatchCount);
+    }
+
+    [Fact]
+    public async Task 邊找邊顯示_先找完的一天先出現_取消後保留已找到的()
+    {
+        // 虛構 LOG：第一天很快比對完（3 筆符合）；第二天一長串 a，搭配會大量回溯的正規表示式，一筆就要比對到上限（2 秒）
+        var root = Path.Combine(_tmp.Path, "partial");
+        var fast = Directory.CreateDirectory(Path.Combine(root, "20300107", "EXE-2030-01-07")).FullName;
+        File.WriteAllLines(Path.Combine(fast, "EXEDebug.txt"),
+            Enumerable.Range(0, 5).Select(i => $"2030-01-07 09:00:0{i}.0000 | DEBUG | EXEDebug | {(i % 2 == 0 ? "aab" : "ccc")} 虛構"));
+        var slow = Directory.CreateDirectory(Path.Combine(root, "20300108", "EXE-2030-01-08")).FullName;
+        File.WriteAllLines(Path.Combine(slow, "EXEDebug.txt"),
+            Enumerable.Range(0, 8).Select(i => $"2030-01-08 09:00:0{i}.0000 | DEBUG | EXEDebug | {new string('a', 40)}! 虛構"));
+        await Open(root);
+        _vm.SearchRefreshInterval = TimeSpan.FromMilliseconds(20);
+
+        _vm.SearchRegex = true;
+        _vm.SearchAllOf = "(a+)+b";
+        var search = _vm.SearchCommand.ExecuteAsync(null);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (_vm.MatchCount == 0 && clock.Elapsed < TimeSpan.FromSeconds(5)) await Task.Delay(10);
+
+        Assert.True(_vm.IsSearching);
+        Assert.Equal(3, _vm.MatchCount);
+        Assert.Equal(3, _vm.Events.Count);
+        Assert.StartsWith("已找到 3 筆，搜尋中…（1／2 天）", _vm.SearchStatus);
+        Assert.All(_vm.Events, r => Assert.True(r.IsMatch));
+
+        _vm.CancelSearchCommand.Execute(null);
+        await search;
+
+        Assert.Equal("已取消搜尋。以下是已找到的 3 筆。", _vm.SearchStatus);
+        Assert.Equal(3, _vm.MatchCount);
+        Assert.Equal(3, _vm.Events.Count);
+
+        // 「顯示全部並標示」：符合的列以位元集合判斷
+        _vm.ShowAllWithMarks = true;
+        Assert.Equal(13, _vm.Events.Count);
+        Assert.Equal(3, _vm.Events.Count(r => r.IsMatch));
     }
 }

@@ -242,3 +242,21 @@ public sealed class EventListView : IList<EventRowViewModel>, IReadOnlyList<Even
         CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
     }
 }
+
+/// <summary>
+/// 事件位置的位元集合（ADR-0031 第 2 點）：「顯示全部並標示符合的」時判斷一列是否符合；七天份約 1 MB。
+/// </summary>
+public sealed class PositionSet(int capacity)
+{
+    readonly ulong[] _bits = new ulong[(Math.Max(0, capacity) + 63) / 64];
+
+    public static PositionSet Empty { get; } = new(0);
+
+    public bool Contains(int position) =>
+        position >= 0 && (position >> 6) < _bits.Length && (_bits[position >> 6] & (1UL << (position & 63))) != 0;
+
+    public void Add(int position)
+    {
+        if (position >= 0 && (position >> 6) < _bits.Length) _bits[position >> 6] |= 1UL << (position & 63);
+    }
+}

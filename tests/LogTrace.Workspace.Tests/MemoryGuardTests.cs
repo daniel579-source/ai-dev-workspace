@@ -80,22 +80,23 @@ public sealed class MemoryGuardTests : IDisposable
     }
 
     [Fact]
-    public async Task 搜尋_記憶體不足時停止_保留上一次的結果()
+    public async Task 搜尋_記憶體不足時停止_顯示這次已找到的結果()
     {
         await Import();
         _vm.SearchAllOf = "CMD_NO";
         await _vm.SearchCommand.ExecuteAsync(null);
-        var count = _vm.MatchCount;
-        Assert.True(count > 0);
+        Assert.True(_vm.MatchCount > 0);
 
+        // 開始前就不足：這次一筆都還沒找到，清單為空（ADR-0031 第 2 點：取消時顯示這次已找到的，使用者決定）
         _memory.AvailableBytes = 2 * GB;
         _vm.SearchAllOf = "完全不同的字";
         await _vm.SearchCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("系統記憶體不足（剩餘 2.0 GB，低於 4 GB），已停止搜尋。", _vm.SearchStatus);
-        Assert.Contains("以下仍是上一次的結果", _vm.SearchStatus);
-        Assert.Equal(count, _vm.MatchCount);
+        Assert.Equal("系統記憶體不足（剩餘 2.0 GB，低於 4 GB），已停止搜尋。請關閉其他程式後再試。以下是已找到的 0 筆。", _vm.SearchStatus);
+        Assert.Equal(0, _vm.MatchCount);
+        Assert.Empty(_vm.Events);
         Assert.False(_vm.IsBusy);
+        Assert.False(_vm.IsSearching);
     }
 
     [Fact]

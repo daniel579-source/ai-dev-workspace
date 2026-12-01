@@ -17,5 +17,14 @@ public enum SearchPath
 /// <param name="ByFields">以解析欄位的參照表縮小範圍。</param>
 public sealed record SearchOutcome(IReadOnlyList<long> Sequences, int IndexedDays, int ScannedDays, bool ByFields);
 
+/// <summary>
+/// 搜尋途中完成的一批結果（ADR-0031 第 2 點：邊找邊顯示）。
+/// </summary>
+/// <param name="Sequences">這一批符合的事件序號（遞增）；各批之間不重複，但不一定依時間先後送出。</param>
+/// <param name="DaysDone">已經找完的天數。</param>
+/// <param name="DaysTotal">要找的天數。</param>
+/// <param name="Fraction">完成的比例（0～1）。</param>
+public sealed record SearchBatch(IReadOnlyList<long> Sequences, int DaysDone, int DaysTotal, double Fraction);
+
 /// <summary>案件中的一個日期資料夾：事件序號範圍與原始 LOG 大小（全文索引依日分片）。</summary>
 public sealed record SearchDay(string Day, long FirstSequence, long LastSequence, long RawBytes);

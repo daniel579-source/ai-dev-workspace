@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -21,12 +22,17 @@ public sealed partial class SelectableItem(string name, string label) : Observab
 /// <summary>
 /// 搜尋（ADR-0010）：三個輸入框、篩選條件、兩種結果模式、符合筆數與醒目標示、最近的搜尋。
 /// 按「搜尋」才查詢；已建好全文索引的日期依規則用索引，其餘掃描（ADR-0011 第 6 點）。搜尋時顯示進度，可以取消。
+/// 邊找邊顯示（ADR-0031 第 2 點）：引擎每完成一批就送出，畫面最多每 0.5 秒整批更新；取消時保留已找到的結果。
 /// </summary>
 public sealed partial class MainViewModel
 {
     const string TimeFormat = "yyyy-MM-dd HH:mm:ss.ffff";
 
-    HashSet<long> _matches = [];
+    /// <summary>搜尋途中整批更新畫面的間隔（ADR-0031 第 2 點：最多每 0.5 秒）。</summary>
+    public TimeSpan SearchRefreshInterval { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>符合的事件的位置（位元集合，判斷一列是否符合）。</summary>
+    PositionSet _matchSet = PositionSet.Empty;
 
     /// <summary>符合的事件在 <see cref="EventIndex"/> 中的位置（遞增）。</summary>
     int[] _matchPositions = [];
@@ -158,22 +164,24 @@ public sealed partial class MainViewModel
 
     void ResetSearch()
     {
-        _matches = [];
+        _matchSet = PositionSet.Empty;
         _matchPositions = [];
         _lastQuery = null;
         MatchCount = 0;
         SearchStatus = null;
         FocusedElement = null;
-        Timeline.SetSearchMatches(_matches);
+        Timeline.SetSearchMatches(_matchPositions);
         RefreshMatches();
     }
 
-    /// <summary>依目前的搜尋結果設定一列的醒目標示（列在顯示時才建立，ADR-0031）。</summary>
-    void Decorate(EventRowViewModel row)
+    /// <summary>依目前的搜尋結果設定一列的醒目標示（列在顯示時才建立，醒目標示也在這時才計算，ADR-0031）。</summary>
+    void Decorate(EventRowViewModel row, int position)
     {
-        row.IsMatch = _matches.Contains(row.Sequence);
+        row.IsMatch = _matchSet.Contains(position);
         row.Highlights = row.IsMatch && _lastQuery is { } q ? q.FindMatches(row.Event.Message) : [];
     }
+
+    void Decorate(EventRowViewModel row) => Decorate(row, Index.IndexOf(row.Sequence));
 
     /// <summary>搜尋結果改變後：畫面重新讀取各列，選取中的列就地更新。</summary>
     void RefreshMatches()
@@ -238,44 +246,92 @@ public sealed partial class MainViewModel
         }
 
         var c = _case!;
-        var previous = SearchStatus;
+        var index = Index;
         using var cts = _searchCts = new CancellationTokenSource();
         using var guard = MemoryGuard.Watch(SystemMemory, MemoryThresholdBytes, cts); // ADR-0031 第 4 點
         IsBusy = true;
         IsSearching = true;
         SearchProgress = 0;
         SearchStatus = "搜尋中…";
-        var progress = new Progress<double>(p => SearchProgress = p);
+
+        // 邊找邊顯示（ADR-0031 第 2 點）：引擎在背景執行緒送出每一批（序號轉成位置），畫面依間隔整批合併
+        var pending = new ConcurrentQueue<int[]>();
+        SearchBatch? latest = null;
+        void OnBatch(SearchBatch b)
+        {
+            var positions = new int[b.Sequences.Count];
+            int n = 0;
+            foreach (var seq in b.Sequences)
+                if (index.IndexOf(seq) is var p and >= 0) positions[n++] = p;
+            Array.Resize(ref positions, n);
+            pending.Enqueue(positions);
+            Volatile.Write(ref latest, b);
+        }
+        bool started = false;
+        void Apply()
+        {
+            var batches = new List<int[]>();
+            while (pending.TryDequeue(out var b)) batches.Add(b);
+            if (!started)
+            {
+                // 第一批到達時（或結束、取消時）才換成這次的結果
+                if (batches.Count == 0) return;
+                started = true;
+                _matchSet = new PositionSet(index.Count);
+                _matchPositions = [];
+                _lastQuery = query;
+                FocusedElement = null;
+            }
+            if (Volatile.Read(ref latest) is { } l)
+            {
+                SearchProgress = l.Fraction;
+                SearchStatus = $"已找到 {_matchPositions.Length + batches.Sum(b => b.Length):N0} 筆，搜尋中…（{l.DaysDone}／{l.DaysTotal} 天）";
+            }
+            if (batches.Count == 0) return;
+            foreach (var b in batches)
+                foreach (var p in b) _matchSet.Add(p);
+            _matchPositions = Merge(_matchPositions, batches);
+            MatchCount = _matchPositions.Length;
+            ShowSearchResult();
+            RefreshMatches();
+            Timeline.SetSearchMatches(_matchPositions);
+        }
+        void StartEmpty()
+        {
+            if (started) return;
+            pending.Enqueue([]);
+            Apply();
+        }
+
         try
         {
             var clock = Stopwatch.StartNew();
+            var search = Task.Run(() => c.Search(query, SearchPath.Auto, OnBatch, cts.Token));
+            while (await Task.WhenAny(search, Task.Delay(SearchRefreshInterval)) != search) Apply();
             SearchOutcome outcome;
             try
             {
-                outcome = await Task.Run(() => c.Search(query, SearchPath.Auto, progress, cts.Token));
+                outcome = await search;
             }
             catch (OperationCanceledException)
             {
+                // 取消（或記憶體不足）：保留這次已找到的結果，還沒找到任何一筆時清單為空（使用者決定）
+                Apply();
+                StartEmpty();
                 var why = guard.Tripped ? guard.Describe("搜尋") : "已取消搜尋。";
-                SearchStatus = _lastQuery is null ? why : $"{why}以下仍是上一次的結果。{previous}";
+                SearchStatus = $"{why}以下是已找到的 {MatchCount:N0} 筆。";
                 return;
             }
             catch (ArgumentException ex)
             {
-                SearchStatus = ex.Message;
+                Apply();
+                SearchStatus = started ? $"{ex.Message}以下是已找到的 {MatchCount:N0} 筆。" : ex.Message;
                 return;
             }
             clock.Stop();
-            var seqs = outcome.Sequences;
-            _matches = seqs.ToHashSet();
-            var index = Index;
-            _matchPositions = [.. _matches.Select(index.IndexOf).Where(p => p >= 0).Order()];
-            _lastQuery = query;
-            MatchCount = _matches.Count;
-            ShowSearchResult();
-            RefreshMatches();
-            Timeline.SetSearchMatches(_matches);
-            FocusedElement = null;
+            Apply();
+            StartEmpty();
+            SearchProgress = 1;
             var how = outcome.ByFields ? "先以解析欄位縮小範圍"
                 : outcome.IndexedDays == 0 ? "掃描" : outcome.ScannedDays == 0 ? "全文索引" : $"全文索引 {outcome.IndexedDays} 天、掃描 {outcome.ScannedDays} 天";
             SearchStatus = $"符合 {MatchCount:N0} 筆（共 {Index.Count:N0} 筆，{clock.Elapsed.TotalSeconds:N2} 秒，{how}）";
@@ -287,6 +343,21 @@ public sealed partial class MainViewModel
             IsSearching = false;
             IsBusy = false;
         }
+    }
+
+    /// <summary>把遞增的 existing 與幾批遞增的位置合併成一個遞增陣列。</summary>
+    static int[] Merge(int[] existing, List<int[]> batches)
+    {
+        var incoming = batches.Count == 1 ? batches[0] : batches.SelectMany(b => b).Order().ToArray();
+        if (incoming.Length == 0) return existing;
+        if (existing.Length == 0) return incoming;
+        var merged = new int[existing.Length + incoming.Length];
+        int i = 0, j = 0, k = 0;
+        while (i < existing.Length && j < incoming.Length)
+            merged[k++] = existing[i] <= incoming[j] ? existing[i++] : incoming[j++];
+        while (i < existing.Length) merged[k++] = existing[i++];
+        while (j < incoming.Length) merged[k++] = incoming[j++];
+        return merged;
     }
 
     void Remember(SearchQuery q)

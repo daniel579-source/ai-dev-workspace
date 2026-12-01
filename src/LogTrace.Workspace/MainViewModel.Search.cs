@@ -27,6 +27,9 @@ public sealed partial class MainViewModel
     const string TimeFormat = "yyyy-MM-dd HH:mm:ss.ffff";
 
     HashSet<long> _matches = [];
+
+    /// <summary>符合的事件在 <see cref="EventIndex"/> 中的位置（遞增）。</summary>
+    int[] _matchPositions = [];
     SearchQuery? _lastQuery;
 
     [ObservableProperty]
@@ -140,7 +143,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>開啟案件後，列出案件中有的模組、Logger、等級。</summary>
-    void LoadSearchChoices(IReadOnlyList<EventRowViewModel> rows, IReadOnlyList<string> modules)
+    void LoadSearchChoices((IReadOnlyList<string> Loggers, IReadOnlyList<string> Levels) choices, IReadOnlyList<string> modules)
     {
         void Fill(ObservableCollection<SelectableItem> target, IEnumerable<string> names)
         {
@@ -148,23 +151,39 @@ public sealed partial class MainViewModel
             foreach (var n in names) target.Add(new SelectableItem(n, n));
         }
         Fill(ModuleChoices, modules);
-        Fill(LoggerChoices, rows.Select(r => r.Logger).Where(l => l.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
-        Fill(LevelChoices, rows.Select(r => r.Level).Where(l => l.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        Fill(LoggerChoices, choices.Loggers);
+        Fill(LevelChoices, choices.Levels);
         ResetSearch();
     }
 
     void ResetSearch()
     {
         _matches = [];
+        _matchPositions = [];
         _lastQuery = null;
         MatchCount = 0;
         SearchStatus = null;
         FocusedElement = null;
         Timeline.SetSearchMatches(_matches);
-        foreach (var r in _allRows)
+        RefreshMatches();
+    }
+
+    /// <summary>依目前的搜尋結果設定一列的醒目標示（列在顯示時才建立，ADR-0031）。</summary>
+    void Decorate(EventRowViewModel row)
+    {
+        row.IsMatch = _matches.Contains(row.Sequence);
+        row.Highlights = row.IsMatch && _lastQuery is { } q ? q.FindMatches(row.Event.Message) : [];
+    }
+
+    /// <summary>搜尋結果改變後：畫面重新讀取各列，選取中的列就地更新。</summary>
+    void RefreshMatches()
+    {
+        Events.Refresh();
+        if (SelectedEvent is { } selected)
         {
-            r.IsMatch = false;
-            r.Highlights = [];
+            Decorate(selected);
+            OnPropertyChanged(nameof(SelectedDetail));
+            OnPropertyChanged(nameof(SelectedDetailSegments));
         }
     }
 
@@ -247,19 +266,17 @@ public sealed partial class MainViewModel
             clock.Stop();
             var seqs = outcome.Sequences;
             _matches = seqs.ToHashSet();
+            var index = Index;
+            _matchPositions = [.. _matches.Select(index.IndexOf).Where(p => p >= 0).Order()];
             _lastQuery = query;
             MatchCount = _matches.Count;
-            foreach (var r in _allRows)
-            {
-                r.IsMatch = _matches.Contains(r.Sequence);
-                r.Highlights = r.IsMatch ? query.FindMatches(r.Event.Message) : [];
-            }
             ShowSearchResult();
+            RefreshMatches();
             Timeline.SetSearchMatches(_matches);
             FocusedElement = null;
             var how = outcome.ByFields ? "先以解析欄位縮小範圍"
                 : outcome.IndexedDays == 0 ? "掃描" : outcome.ScannedDays == 0 ? "全文索引" : $"全文索引 {outcome.IndexedDays} 天、掃描 {outcome.ScannedDays} 天";
-            SearchStatus = $"符合 {MatchCount:N0} 筆（共 {_allRows.Count:N0} 筆，{clock.Elapsed.TotalSeconds:N2} 秒，{how}）";
+            SearchStatus = $"符合 {MatchCount:N0} 筆（共 {Index.Count:N0} 筆，{clock.Elapsed.TotalSeconds:N2} 秒，{how}）";
             Remember(query);
         }
         finally
@@ -285,7 +302,12 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>依結果模式顯示：只顯示符合的，或顯示全部並標示符合的。選取的事件仍在清單中時保持選取。</summary>
-    void ShowSearchResult() => ShowRows(ShowAllWithMarks ? _allRows : _allRows.Where(r => r.IsMatch));
+    void ShowSearchResult()
+    {
+        if (ShowAllWithMarks) Events.ShowAll();
+        else Events.Show(_matchPositions);
+        KeepSelection();
+    }
 
     bool CanClearSearch() => SearchStatus is not null;
 
@@ -294,7 +316,8 @@ public sealed partial class MainViewModel
     void ClearSearch()
     {
         ResetSearch();
-        ShowRows(_allRows);
+        Events.ShowAll();
+        KeepSelection();
     }
 
     bool CanMoveMatch() => _lastQuery is not null && MatchCount > 0;
@@ -309,21 +332,19 @@ public sealed partial class MainViewModel
 
     void MoveMatch(int direction)
     {
-        int index = SelectedEvent is null ? (direction > 0 ? -1 : Events.Count) : Events.IndexOf(SelectedEvent);
-        for (int i = index + direction; i >= 0 && i < Events.Count; i += direction)
-            if (Events[i].IsMatch)
-            {
-                SelectedEvent = Events[i];
-                return;
-            }
+        // 符合的事件在兩種結果模式下都在清單中；依選取事件的位置找下一筆／上一筆符合的
+        int current = SelectedEvent is { } s ? Index.IndexOf(s.Sequence) : (direction > 0 ? -1 : int.MaxValue);
+        int i = Array.BinarySearch(_matchPositions, current);
+        int next = i >= 0 ? i + direction : direction > 0 ? ~i : ~i - 1;
+        if (next >= 0 && next < _matchPositions.Length) SelectedEvent = Row(_matchPositions[next]);
     }
 
-    void ShowRows(IEnumerable<EventRowViewModel> rows)
+    /// <summary>清單內容改變後：選取的事件仍在清單中時保持選取，否則選第一筆。</summary>
+    void KeepSelection()
     {
         var selected = SelectedEvent;
-        Events.Clear();
-        foreach (var r in rows) Events.Add(r);
-        SelectedEvent = selected is not null && Events.Contains(selected) ? selected : Events.FirstOrDefault();
+        if (selected is not null && Events.ContainsSequence(selected.Sequence)) return;
+        SelectedEvent = Events.Count > 0 ? Events[0] : null;
     }
 
     // ---- 個人資料遮罩（ADR-0009 第 1 點） ----

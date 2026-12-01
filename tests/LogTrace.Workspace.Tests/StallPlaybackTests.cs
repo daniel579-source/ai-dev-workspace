@@ -91,7 +91,7 @@ public sealed class StallPlaybackTests
     {
         var (_, stalls, events) = Load();
         var overlapping = stalls[0] with { OverlapsNoLog = true };
-        var rows = events.Select(e => new EventRowViewModel(e)).ToList();
+        var rows = EventIndex.From(events);
         var t = new TimelineViewModel();
 
         t.Load(rows, [], [], ["PLC"], [], stalls);

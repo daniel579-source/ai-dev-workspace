@@ -19,8 +19,6 @@ namespace LogTrace.Workspace;
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
-    const int PageSize = 10_000;
-
     /// <summary>原始 LOG 面板顯示選取事件前後各幾行。</summary>
     public const int RawContextLines = 50;
 
@@ -33,7 +31,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     AppSettings _settings;
     CaseLibrary _library;
     Case? _case;
-    List<EventRowViewModel> _allRows = [];
+    /// <summary>事件的精簡資料與分頁讀取（ADR-0031 第 1 點）；全部事件不放在記憶體。</summary>
+    EventPages _pages = EventPages.Empty;
+    EventIndex Index => _pages.Index;
     TextMasker _masker = TextMasker.None;
     IReadOnlyList<EventField> _selectedFields = [];
 
@@ -83,8 +83,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>以穩定識別碼選取目前案件中的事件；找不到時傳回 false。</summary>
     bool GoToStableId(string stableId)
     {
-        if (_allRows.FirstOrDefault(r => r.Event.Id.ToString() == stableId) is not { } row) return false;
-        GoToEvent(row.Sequence);
+        if (_case is null || !StableEventId.TryParse(stableId, out var id) || _case.FindSequence(id) is not { } sequence) return false;
+        GoToEvent(sequence);
         return true;
     }
 
@@ -94,10 +94,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>選取指定的事件（例如從 Layout 回放跳到造成狀態的事件）；不在搜尋結果中時改為「顯示全部並標示符合的」。</summary>
     void GoToEvent(long sequence)
     {
-        if (_allRows.FirstOrDefault(r => r.Sequence == sequence) is not { } row) return;
-        if (!Events.Contains(row)) ShowAllWithMarks = true;
-        if (!Events.Contains(row)) ShowRows(_allRows);
-        SelectedEvent = row;
+        int position = Index.IndexOf(sequence);
+        if (position < 0) return;
+        if (!Events.ContainsSequence(sequence)) ShowAllWithMarks = true;
+        if (!Events.ContainsSequence(sequence)) Events.ShowAll();
+        SelectedEvent = Row(position);
     }
 
     // ---- 案件管理 ----
@@ -182,7 +183,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ---- 事件清單與原始 LOG ----
 
-    public ObservableCollection<EventRowViewModel> Events { get; } = [];
+    /// <summary>事件清單（虛擬：列在顯示時才從案件資料庫讀取，ADR-0031 第 1 點）。</summary>
+    public EventListView Events { get; } = new();
+
+    /// <summary>案件模組的順序（混合檢視的底色）；與 Modules 相同，但可以在背景執行緒讀取。</summary>
+    IReadOnlyList<string> _moduleOrder = [];
+
+    /// <summary>由事件的位置建立事件清單的一列；搜尋的醒目標示依目前的搜尋結果。</summary>
+    EventRowViewModel Row(int position)
+    {
+        var e = _pages.Get(position);
+        var row = new EventRowViewModel(e, IndexOfModule(e.Module), _masker);
+        Decorate(row);
+        return row;
+    }
+
+    int IndexOfModule(string module)
+    {
+        for (int i = 0; i < _moduleOrder.Count; i++)
+            if (string.Equals(_moduleOrder[i], module, StringComparison.Ordinal)) return i;
+        return -1;
+    }
 
     /// <summary>案件中出現的模組，依廠別設定的模組順序；分軌檢視每個模組一欄。</summary>
     public ObservableCollection<string> Modules { get; } = [];
@@ -654,7 +675,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         SelectedEvent = null;
         Events.Clear();
-        _allRows = [];
+        _pages.Dispose();
+        _pages = EventPages.Empty;
+        _moduleOrder = [];
         ResetSearch();
         ElementChoices.Clear();
         Playback.Clear("請開啟案件。");
@@ -735,32 +758,33 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     async Task LoadEventsAsync(Case c)
     {
-        var masker = _masker;
-        var (modules, rows) = await Task.Run(() => LoadAll(c, masker));
+        var (modules, index, choices) = await Task.Run(() => (LoadModules(c), c.LoadEventIndex(), c.GetLoggersAndLevels()));
         SelectedEvent = null;
         Events.Clear();
+        _pages.Dispose();
+        _pages = new EventPages(index, c.OpenEventReader());
         Modules.Clear();
         foreach (var m in modules) Modules.Add(m);
-        _allRows = rows;
-        LoadSearchChoices(rows, modules);
-        foreach (var r in rows) Events.Add(r);
+        _moduleOrder = modules;
+        LoadSearchChoices(choices, modules);
+        Events.Load(index, Row);
         var doc = FindPlantDocument(c);
         LoadElementChoices(doc);
-        await LoadPlaybackAsync(c, doc, rows);
-        SelectedEvent = Events.FirstOrDefault();
+        await LoadPlaybackAsync(c, doc, index);
+        SelectedEvent = Events.Count > 0 ? Events[0] : null;
         SearchCommand.NotifyCanExecuteChanged();
         StartIndexBuild(c); // 全文索引在背景建立（ADR-0011 第 4 點）
     }
 
     /// <summary>建立世界模型（開啟案件時在記憶體中建立快照）並載入 Layout 回放。</summary>
-    async Task LoadPlaybackAsync(Case c, PlantConfigDocument? doc, List<EventRowViewModel> rows)
+    async Task LoadPlaybackAsync(Case c, PlantConfigDocument? doc, EventIndex index)
     {
         _flowCase = null;
         _stalls = [];
         _findings.Clear();
         var effects = await Task.Run(() => c.GetEffects());
         var changes = effects.Select(e => e.Sequence).ToList();
-        var gaps = await Task.Run(() => LogGaps.Find(rows.Select(r => r.Event), doc?.GapThresholds)); // FR-037（#84）
+        var gaps = await Task.Run(() => LogGaps.Find(index, doc?.GapThresholds)); // FR-037（#84）
         if (doc is null)
         {
             Playback.Clear(c.Info.Plant.Revision == 0
@@ -772,26 +796,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var presence = c.Info.Plant.PresenceSignal;
         var model = await Task.Run(() => new WorldModel(effects, doc.Layout, presence));
         // 可能卡住（推估，ADR-0005 第 5 點 2026-11-16 補充，#142）
-        var stalls = rows.Count == 0 ? [] : await Task.Run(() =>
-        {
-            var times = rows.ToDictionary(r => r.Sequence, r => r.Event.Timestamp);
-            return Stalls.Find(model, s => times.TryGetValue(s, out var t) ? t : null, rows[^1].Event.Timestamp, doc.EffectiveStallThresholdSeconds, gaps);
-        });
+        var stalls = index.Count == 0 ? [] : await Task.Run(() =>
+            Stalls.Find(model, index.TimeOf, index.TimeAt(index.Count - 1), doc.EffectiveStallThresholdSeconds, gaps));
         // 正常流程比對（ADR-0024）：事件的時間、模組與來源檔雜湊（派送事件所在檔案的 sha256，#192）
         _stalls = stalls;
         _flowCase = await Task.Run(() =>
         {
             var hashes = c.GetFiles().Where(f => f.Active).GroupBy(f => f.RelativePath, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.Last().Sha256, StringComparer.Ordinal);
-            var events = rows.ToDictionary(r => r.Sequence, r => r.Event);
             return new LogTrace.Engine.Flows.FlowCase(model,
-                s => events.TryGetValue(s, out var e) ? e.Timestamp : null,
-                s => events.TryGetValue(s, out var e) ? e.Module : null,
-                s => events.TryGetValue(s, out var e) && hashes.TryGetValue(e.Source.RelativePath, out var h) ? h : null,
+                index.TimeOf,
+                s => index.IndexOf(s) is var i and >= 0 ? index.ModuleAt(i) : null,
+                s => index.IndexOf(s) is var i and >= 0 && hashes.TryGetValue(index.PathAt(i), out var h) ? h : null,
                 stalls, gaps);
         });
         var hasStateRules = c.Info.Plant.ParseRules.Any(r => r.Effect is { } e && e != EffectKinds.Signal);
-        Playback.Load(model, doc.Layout, rows.Select(r => r.Event).ToList(), hasStateRules, doc.StationModeNames, stalls);
+        var pages = _pages;
+        Playback.Load(model, doc.Layout, index.TimeOf, s => index.IndexOf(s) is var i and >= 0 ? pages.Get(i) : null,
+            hasStateRules, doc.StationModeNames, stalls);
         var names = doc.Layout.Elements.ToDictionary(e => e.Id, e => e.Name ?? e.Id);
         // 時間軸的異常時段：警報，以及 BCR 讀取失敗（到下一次讀到或手動輸入，ADR-0027）
         var periods = model.AlarmPeriods().Select(a => ($"{names.GetValueOrDefault(a.ElementId, a.ElementId)} {a.Code}", a.StartSequence, a.EndSequence))
@@ -800,22 +822,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         LoadMoment(changes, periods, gaps, stalls);
     }
 
-    static (List<string> Modules, List<EventRowViewModel> Rows) LoadAll(Case c, TextMasker masker)
+    /// <summary>案件中出現的模組，依廠別設定的模組順序。</summary>
+    static List<string> LoadModules(Case c)
     {
         var order = c.Info.Plant.ModuleOrder.ToList();
-        var modules = c.GetFiles().Where(f => f.Active).Select(f => f.Module).Distinct(StringComparer.Ordinal)
+        return c.GetFiles().Where(f => f.Active).Select(f => f.Module).Distinct(StringComparer.Ordinal)
             .OrderBy(m => order.Contains(m) ? order.IndexOf(m) : order.Count).ThenBy(m => m, StringComparer.Ordinal)
             .ToList();
-        var rows = new List<EventRowViewModel>((int)Math.Min(c.EventCount, int.MaxValue));
-        long next = 1;
-        while (true)
-        {
-            var page = c.GetEvents(next, PageSize);
-            if (page.Count == 0) break;
-            rows.AddRange(page.Select(e => new EventRowViewModel(e, modules.IndexOf(e.Module), masker)));
-            next = page[^1].Sequence + 1;
-        }
-        return (modules, rows);
     }
 
     /// <summary>開啟 Layout 編輯器，編輯廠別設定檔（ADR-0006）。</summary>
@@ -838,6 +851,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         StopIndexBuild();
+        _pages.Dispose();
         _case?.Dispose();
     }
 }

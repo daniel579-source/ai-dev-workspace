@@ -237,7 +237,8 @@ public sealed partial class PlaybackViewModel : ObservableObject
 
     /// <summary>目前時刻的世界狀態。</summary>
     public WorldState State => _state;
-    IReadOnlyDictionary<long, LogEvent> _events = new Dictionary<long, LogEvent>();
+    Func<long, DateTime?> _timeOf = _ => null;
+    Func<long, LogEvent?> _eventOf = _ => null;
     WorldState _state = new();
     string? _storageRule;
 
@@ -310,6 +311,16 @@ public sealed partial class PlaybackViewModel : ObservableObject
     public void Load(WorldModel model, LayoutSection layout, IReadOnlyList<LogEvent> events, bool hasStateRules,
         IReadOnlyList<KeyValuePair<string, string>>? stationModeNames = null, IReadOnlyList<Stall>? stalls = null)
     {
+        var bySeq = events.ToDictionary(e => e.Sequence);
+        Load(model, layout, s => bySeq.TryGetValue(s, out var e) ? e.Timestamp : null, s => bySeq.GetValueOrDefault(s), hasStateRules, stationModeNames, stalls);
+    }
+
+    /// <summary>載入 Layout 與世界模型（ADR-0031：事件不全部放在記憶體）。</summary>
+    /// <param name="timeOf">事件序號 → 時間。</param>
+    /// <param name="eventOf">事件序號 → 完整事件（顯示造成狀態的事件時讀取）。</param>
+    public void Load(WorldModel model, LayoutSection layout, Func<long, DateTime?> timeOf, Func<long, LogEvent?> eventOf, bool hasStateRules,
+        IReadOnlyList<KeyValuePair<string, string>>? stationModeNames = null, IReadOnlyList<Stall>? stalls = null)
+    {
         _model = model;
         _stalls = stalls ?? [];
         _stationModeNames = (stationModeNames ?? []).GroupBy(p => p.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Value, StringComparer.Ordinal);
@@ -317,9 +328,10 @@ public sealed partial class PlaybackViewModel : ObservableObject
         _gates = layout.Elements.Where(e => e.Type == LayoutElementType.Elevator)
             .ToDictionary(e => e.Id, e => ElevatorGates.SidesOf(e, layout), StringComparer.Ordinal);
         _effectAt = model.Effects.GroupBy(x => x.Sequence).ToDictionary(g => g.Key, g => g.ToList());
-        _events = events.ToDictionary(e => e.Sequence);
-        _motion = new VehicleMotion(model.Effects, layout, seq => _events.TryGetValue(seq, out var ev) ? ev.Timestamp : null);
-        _convMotion = new ConvMotion(model.PalletMoves, layout, seq => _events.TryGetValue(seq, out var ev) ? ev.Timestamp : null);
+        _timeOf = timeOf;
+        _eventOf = eventOf;
+        _motion = new VehicleMotion(model.Effects, layout, timeOf);
+        _convMotion = new ConvMotion(model.PalletMoves, layout, timeOf);
         var byId = layout.Elements.GroupBy(e => e.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         LoadFloors(layout);
         _rows = layout.Rows ?? [];
@@ -339,10 +351,11 @@ public sealed partial class PlaybackViewModel : ObservableObject
     {
         if (_model is null) return;
         _state = _model.StateAt(sequence);
-        _momentTime = time ?? (_events.TryGetValue(sequence, out var at) ? at.Timestamp : null);
-        MomentText = sequence == 0 || !_events.TryGetValue(sequence, out var e)
+        var at = sequence == 0 ? null : _timeOf(sequence);
+        _momentTime = time ?? at;
+        MomentText = at is not { } t
             ? "案件開始（所有元素都是未知）"
-            : $"{e.Timestamp:yyyy-MM-dd HH:mm:ss.ffff}　事件 #{sequence}";
+            : $"{t:yyyy-MM-dd HH:mm:ss.ffff}　事件 #{sequence}";
         UpdateStallsNow();
         foreach (var el in Elements)
         {
@@ -506,7 +519,7 @@ public sealed partial class PlaybackViewModel : ObservableObject
 
     /// <summary>事件 sequence 到目前時刻經過的秒數；時間不明時為 null。</summary>
     double? SecondsSince(long? sequence) =>
-        sequence is { } s && _momentTime is { } now && _events.TryGetValue(s, out var e) ? Math.Max(0, (now - e.Timestamp).TotalSeconds) : null;
+        sequence is { } s && _momentTime is { } now && _timeOf(s) is { } t ? Math.Max(0, (now - t).TotalSeconds) : null;
 
     static string Ago(double? seconds) => seconds is { } s ? $"（{Math.Floor(s):0} 秒前）" : "";
 
@@ -638,7 +651,7 @@ public sealed partial class PlaybackViewModel : ObservableObject
         code is null ? "未知" : _stationModeNames.TryGetValue(code, out var name) ? name : code;
 
     StateLineViewModel Line(string label, string value, long? cause) =>
-        new(label, value, cause, cause is { } c && _events.TryGetValue(c, out var e) ? $"#{c} {e.Timestamp:HH:mm:ss.ffff} {e.Message.Split('\n')[0]}" : null);
+        new(label, value, cause, cause is { } c && _eventOf(c) is { } e ? $"#{c} {e.Timestamp:HH:mm:ss.ffff} {e.Message.Split('\n')[0]}" : null);
 
     void UpdateDetail()
     {

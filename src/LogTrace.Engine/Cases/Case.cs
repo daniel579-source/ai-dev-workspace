@@ -105,6 +105,18 @@ public sealed class Case : IDisposable
     /// <summary>從指定事件序號起，依序號遞增讀取事件。</summary>
     public IReadOnlyList<LogEvent> GetEvents(long fromSequence, int maxCount) => _store.GetEvents(fromSequence, maxCount);
 
+    /// <summary>以另一條唯讀連線讀取事件（ADR-0031：畫面分頁讀取）；呼叫端負責 Dispose。</summary>
+    public Storage.IEventReader OpenEventReader() => _store.OpenEventReader();
+
+    /// <summary>所有事件的精簡資料（ADR-0031 第 1 點）。</summary>
+    public EventIndex LoadEventIndex() => _store.LoadEventIndex();
+
+    /// <summary>事件中出現的 Logger 與等級。</summary>
+    public (IReadOnlyList<string> Loggers, IReadOnlyList<string> Levels) GetLoggersAndLevels() => _store.GetLoggersAndLevels();
+
+    /// <summary>穩定識別碼對應的事件序號；沒有時為 null。</summary>
+    public long? FindSequence(StableEventId id) => _store.FindSequence(id);
+
     /// <summary>所有檔案版本（含不參與查詢的舊版本）。</summary>
     public IReadOnlyList<StoredFile> GetFiles() => _store.GetFiles();
 

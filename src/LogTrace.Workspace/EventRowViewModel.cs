@@ -19,6 +19,11 @@ public sealed partial class EventRowViewModel(LogEvent e, int moduleIndex = 0, T
 
     public LogEvent Event { get; } = e;
 
+    /// <summary>列物件可以隨時重建（虛擬事件清單，ADR-0031），同一筆事件（序號相同）視為同一列。</summary>
+    public override bool Equals(object? obj) => obj is EventRowViewModel other && other.Sequence == Sequence;
+
+    public override int GetHashCode() => Sequence.GetHashCode();
+
     public long Sequence => Event.Sequence;
     public string Time => Event.Timestamp.ToString("yyyy-MM-dd HH:mm:ss.ffff", CultureInfo.InvariantCulture);
     public string Module => Event.Module;

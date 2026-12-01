@@ -107,19 +107,19 @@ public sealed class MomentViewModelTests : IDisposable
         await Open();
 
         _vm.GoToEndCommand.Execute(null);
-        Assert.Same(_vm.Events[^1], _vm.SelectedEvent);
+        Assert.Equal(_vm.Events[^1], _vm.SelectedEvent); // 虛擬清單的列物件會重建，依序號判斷相同（ADR-0031）
         _vm.NextEventCommand.Execute(null);
-        Assert.Same(_vm.Events[^1], _vm.SelectedEvent);
+        Assert.Equal(_vm.Events[^1], _vm.SelectedEvent); // 虛擬清單的列物件會重建，依序號判斷相同（ADR-0031）
         Assert.Equal("已經是最後一筆事件。", _vm.Status);
         _vm.PreviousEventCommand.Execute(null);
-        Assert.Same(_vm.Events[^2], _vm.SelectedEvent);
+        Assert.Equal(_vm.Events[^2], _vm.SelectedEvent); // 虛擬清單的列物件會重建，依序號判斷相同（ADR-0031）
 
         _vm.GoToStartCommand.Execute(null);
-        Assert.Same(_vm.Events[0], _vm.SelectedEvent);
+        Assert.Equal(_vm.Events[0], _vm.SelectedEvent); // 虛擬清單的列物件會重建，依序號判斷相同（ADR-0031）
         _vm.PreviousEventCommand.Execute(null);
         Assert.Equal("已經是第一筆事件。", _vm.Status);
         _vm.NextEventCommand.Execute(null);
-        Assert.Same(_vm.Events[1], _vm.SelectedEvent);
+        Assert.Equal(_vm.Events[1], _vm.SelectedEvent); // 虛擬清單的列物件會重建，依序號判斷相同（ADR-0031）
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public sealed class MomentViewModelTests : IDisposable
         _vm.Tick(TimeSpan.FromHours(1));
         Assert.False(_vm.IsPlaying);
         Assert.Equal(_vm.Timeline.End, _vm.CurrentTime);
-        Assert.Same(_vm.Events[^1], _vm.SelectedEvent);
+        Assert.Equal(_vm.Events[^1], _vm.SelectedEvent); // 虛擬清單的列物件會重建，依序號判斷相同（ADR-0031）
 
         _vm.TogglePlayCommand.Execute(null); // 在結尾按播放：從頭開始
         Assert.True(_vm.IsPlaying);
@@ -202,7 +202,9 @@ public sealed class MomentViewModelTests : IDisposable
 
         _vm.SearchAllOf = "SSCA01";
         await _vm.SearchCommand.ExecuteAsync(null);
-        var expected = _vm.Events.Select(e => _vm.Timeline.FractionOf(e.Event.Timestamp)).Distinct();
+        // 同一格（1/MarkResolution）內的位置合併成一個，取格子中心（ADR-0031）
+        var expected = _vm.Events.Select(e => (int)(_vm.Timeline.FractionOf(e.Event.Timestamp) * LogTrace.Workspace.Playback.TimelineViewModel.MarkResolution))
+            .Select(c => Math.Min(c, LogTrace.Workspace.Playback.TimelineViewModel.MarkResolution - 1)).Distinct().Order().Select(c => (c + 0.5) / LogTrace.Workspace.Playback.TimelineViewModel.MarkResolution);
         Assert.Equal(expected, _vm.Timeline.SearchMarks);
 
         _vm.ClearSearchCommand.Execute(null);

@@ -21,6 +21,18 @@ public enum EventFlags
 public readonly record struct StableEventId(string Module, string DayFolder, string RelativePath, int LineStart)
 {
     public override string ToString() => $"{Module}/{DayFolder}/{RelativePath}#{LineStart}";
+
+    /// <summary>解析 <see cref="ToString"/> 的格式（模組與日期資料夾不含「/」）。</summary>
+    public static bool TryParse(string text, out StableEventId id)
+    {
+        id = default;
+        int hash = text.LastIndexOf('#');
+        if (hash < 0 || !int.TryParse(text.AsSpan(hash + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var line)) return false;
+        var parts = text[..hash].Split('/', 3);
+        if (parts.Length != 3 || parts.Any(p => p.Length == 0)) return false;
+        id = new StableEventId(parts[0], parts[1], parts[2], line);
+        return true;
+    }
 }
 
 /// <summary>事件在原始檔中的位置。行號從 1 起算；位元組位移從檔案開頭起算。</summary>

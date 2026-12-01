@@ -6,6 +6,7 @@
 - 測試資料一律用**虛構資料**（技術驗證產生的 `tv-data`）。結果可以寫進 repo。
 - 如果另外用真實 LOG 試，只記秒數與筆數，不記內容（ADR-0009、CLAUDE.md 第 13 條）。
 - 結果記到 `validation/results/engineer-pc-<電腦名稱>.md`，格式見最後一節。
+- 到現場筆電一次做完時，依 [`field-laptop-checklist.md`](field-laptop-checklist.md) 的順序與差異（程式改用升級測試後的版本、結果併入總結果檔）。
 
 ## 0. 準備（在開發電腦上）
 

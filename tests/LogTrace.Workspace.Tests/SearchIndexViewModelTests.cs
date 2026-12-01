@@ -126,6 +126,32 @@ public sealed class SearchIndexViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task 整批更新清單時_選回同一筆事件_不重新讀取詳細資訊()
+    {
+        // #238：整批更新前暫時取消選取、更新後選回（避免 WPF 從第一列逐筆找選取的事件）
+        await Open(TempFolder.Fixture("search-cases"));
+        _vm.SearchAllOf = "卸貨";
+        await _vm.SearchCommand.ExecuteAsync(null);
+        var selected = _vm.SelectedEvent!;
+        _vm.RevealSensitive = true; // 換一筆事件時會恢復遮罩：用來確認選回時沒有重新處理選取
+
+        var changes = new List<EventRowViewModel?>();
+        _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.SelectedEvent)) changes.Add(_vm.SelectedEvent); };
+        _vm.ClearSearchCommand.Execute(null);
+
+        Assert.Equal(selected.Sequence, _vm.SelectedEvent!.Sequence);
+        Assert.True(_vm.RevealSensitive);
+        Assert.False(_vm.IsRestoringSelection);
+        Assert.All(changes, c => Assert.True(c is null || c.Sequence == selected.Sequence)); // 只有暫時取消、選回同一筆
+        Assert.Equal(selected.Sequence, changes[^1]!.Sequence);
+
+        _vm.ShowAllWithMarks = true;
+        _vm.SearchAllOf = "不存在的字串";
+        await _vm.SearchCommand.ExecuteAsync(null);
+        Assert.Equal(selected.Sequence, _vm.SelectedEvent!.Sequence); // 顯示全部時仍在清單中
+    }
+
+    [Fact]
     public async Task 邊找邊顯示_先找完的一天先出現_取消後保留已找到的()
     {
         // 虛構 LOG：第一天很快比對完（3 筆符合）；第二天一長串 a，搭配會大量回溯的正規表示式，一筆就要比對到上限（2 秒）

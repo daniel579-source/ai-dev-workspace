@@ -97,7 +97,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         int position = Index.IndexOf(sequence);
         if (position < 0) return;
         if (!Events.ContainsSequence(sequence)) ShowAllWithMarks = true;
-        if (!Events.ContainsSequence(sequence)) Events.ShowAll();
+        if (!Events.ContainsSequence(sequence)) ChangeEventList(Events.ShowAll);
         SelectedEvent = Row(position);
     }
 
@@ -276,6 +276,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedEventChanged(EventRowViewModel? value)
     {
+        if (IsRestoringSelection) return; // 整批更新清單時暫時取消再選回同一筆（ChangeEventList）
         RevealSensitive = false;
         _selectedFields = value is not null && _case is not null ? _case.GetFields(value.Sequence) : [];
         UpdateRawLog(value);

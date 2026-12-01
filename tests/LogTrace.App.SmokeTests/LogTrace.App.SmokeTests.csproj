@@ -15,6 +15,8 @@
   <ItemGroup>
     <!-- 只為了確保先建置程式；測試以獨立的處理程序啟動 LogTrace.exe -->
     <ProjectReference Include="..\..\src\LogTrace.App\LogTrace.App.csproj" ReferenceOutputAssembly="false" />
+    <!-- ADR-0031 第 7 點的量測（Category=Perf，#238） -->
+    <ProjectReference Include="..\..\tools\LogTrace.Measure\LogTrace.Measure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

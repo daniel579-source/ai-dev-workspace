@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ADR-0031 第 7、8 點（#238）的量測程式：以虛構七天份資料量實際程式的記憶體、畫面無回應、方向鍵、關閉時間，
+    另以不含畫面的方式量第一批搜尋結果。開發電腦以 Category=Perf 測試呼叫；現場筆電用免安裝的發佈版（見 README.md）。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LogTrace.Workspace\LogTrace.Workspace.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+  </ItemGroup>
+
+</Project>

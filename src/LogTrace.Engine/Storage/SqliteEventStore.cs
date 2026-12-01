@@ -428,7 +428,7 @@ public sealed class SqliteEventStore : IEventStore
     /// <summary>掃描時每一片的事件數下限（一天也再分片，平行掃描）。</summary>
     const long MinScanChunk = 20_000;
 
-    public SearchOutcome Search(SearchQuery query, SearchIndex? index, SearchPath path, IProgress<double>? progress, CancellationToken ct)
+    public SearchOutcome Search(SearchQuery query, SearchIndex? index, SearchPath path, Action<SearchBatch>? onBatch, CancellationToken ct)
     {
         if (query.Validate() is { } error) throw new ArgumentException(error, nameof(query));
 
@@ -436,7 +436,8 @@ public sealed class SqliteEventStore : IEventStore
         if (query.FieldKinds.Count > 0 && query.FieldValues.Count > 0)
         {
             var found = Verify(query, FindSequences(query.FieldKinds, query.FieldValues), null, ct);
-            progress?.Report(1);
+            found.Sort();
+            onBatch?.Invoke(new SearchBatch(found, 1, 1, 1));
             return new(found, 0, 0, true);
         }
 
@@ -446,37 +447,56 @@ public sealed class SqliteEventStore : IEventStore
         var (allTerms, anyTerms) = path == SearchPath.Auto && index is not null && !query.Regex ? IndexTerms(query) : ([], []);
         long total = days.Sum(d => d.LastSequence - d.FirstSequence + 1);
         long chunk = Math.Max(MinScanChunk, total / (Environment.ProcessorCount * 2) + 1);
-        var units = new List<Func<CancellationToken, List<long>>>();
+        // 工作依時間先後排列（日期依序、每天內依事件序號），執行時依序領取：較早的結果先出現（ADR-0031 第 2 點，使用者決定）
+        var units = new List<(int Day, Func<CancellationToken, List<long>> Run)>();
         int indexed = 0, scanned = 0;
-        foreach (var day in days)
+        for (int d = 0; d < days.Count; d++)
         {
+            var day = days[d];
             var terms = allTerms.Count + anyTerms.Count > 0 && index!.IsBuilt(day.Day, version) ? ChooseTerms(index, day.Day, allTerms, anyTerms) : null;
             if (terms is not null)
             {
                 indexed++;
-                units.Add(token => Verify(query, index!.Candidates(day.Day, terms, token), day.Day, token));
+                units.Add((d, token => Verify(query, index!.Candidates(day.Day, terms, token), day.Day, token)));
                 continue;
             }
             scanned++;
             for (long lo = day.FirstSequence; lo <= day.LastSequence; lo += chunk)
             {
                 long a = lo, b = Math.Min(day.LastSequence, lo + chunk - 1);
-                units.Add(token =>
+                units.Add((d, token =>
                 {
                     using var conn = OpenReadOnly();
                     return SearchRange(conn, query, a, b, day.Day, token);
-                });
+                }));
             }
         }
 
+        // 每完成一個工作就送出一批（邊找邊顯示）；「已找完的天數」是該天所有工作都完成的天數
         var results = new List<long>[units.Count];
-        int done = 0;
+        var remaining = new int[days.Count];
+        foreach (var u in units) remaining[u.Day]++;
+        int daysDone = remaining.Count(r => r == 0), done = 0, next = -1;
+        var report = new Lock();
         try
         {
-            Parallel.For(0, units.Count, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Environment.ProcessorCount }, i =>
+            int workers = Math.Min(Environment.ProcessorCount, Math.Max(1, units.Count));
+            Parallel.For(0, workers, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = workers }, _ =>
             {
-                results[i] = units[i](ct);
-                progress?.Report((double)Interlocked.Increment(ref done) / units.Count);
+                int i;
+                while ((i = Interlocked.Increment(ref next)) < units.Count)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var found = units[i].Run(ct);
+                    found.Sort();
+                    results[i] = found;
+                    lock (report)
+                    {
+                        done++;
+                        if (--remaining[units[i].Day] == 0) daysDone++;
+                        onBatch?.Invoke(new SearchBatch(found, daysDone, days.Count, (double)done / units.Count));
+                    }
+                }
             });
         }
         catch (AggregateException) when (ct.IsCancellationRequested)
@@ -495,6 +515,7 @@ public sealed class SqliteEventStore : IEventStore
         }
         var all = results.SelectMany(x => x).ToList();
         all.Sort();
+        if (units.Count == 0) onBatch?.Invoke(new SearchBatch(all, days.Count, days.Count, 1));
         return new(all, indexed, scanned, false);
     }
 

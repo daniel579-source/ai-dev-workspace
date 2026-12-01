@@ -89,10 +89,11 @@ public interface IEventStore : IDisposable
 
     /// <summary>
     /// 依條件搜尋事件（ADR-0010、ADR-0011 第 6 點），傳回事件序號（依時間排序）與執行方式。
-    /// 已建好索引的日期依規則使用索引，其餘依事件序號分片平行掃描；progress 回報完成的比例（0～1）。
+    /// 已建好索引的日期依規則使用索引，其餘依事件序號分片平行掃描（依時間先後領取）。
+    /// 每完成一個工作，onBatch 收到該批結果與進度（在背景執行緒、依序呼叫；邊找邊顯示，ADR-0031 第 2 點）。
     /// 正規表示式語法有誤時丟出 ArgumentException。
     /// </summary>
-    Search.SearchOutcome Search(Search.SearchQuery query, SearchIndex? index, Search.SearchPath path, IProgress<double>? progress, CancellationToken ct);
+    Search.SearchOutcome Search(Search.SearchQuery query, SearchIndex? index, Search.SearchPath path, Action<Search.SearchBatch>? onBatch, CancellationToken ct);
 
     /// <summary>所有效果，依事件序號（世界模型的輸入，ADR-0005）。</summary>
     IReadOnlyList<Parsing.EventEffect> GetEffects();

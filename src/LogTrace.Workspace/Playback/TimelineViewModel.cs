@@ -132,10 +132,10 @@ public sealed class TimelineViewModel
         SetCurrent(Start);
     }
 
-    /// <summary>搜尋結果改變時（沒有搜尋時傳入空集合）。</summary>
-    public void SetSearchMatches(IReadOnlySet<long> matches)
+    /// <summary>搜尋結果改變時：符合的事件在事件索引中的位置（沒有搜尋時傳入空的）。</summary>
+    public void SetSearchMatches(IReadOnlyList<int> positions)
     {
-        SearchMarks = Marks(matches.Select(_index.TimeOf).OfType<DateTime>().Select(FractionOf));
+        SearchMarks = Marks(positions.Where(p => p >= 0 && p < _index.Count).Select(p => FractionOf(_index.TimeAt(p))));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

@@ -212,7 +212,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         var e = _pages.Get(position);
         var row = new EventRowViewModel(e, IndexOfModule(e.Module), _masker);
-        Decorate(row);
+        Decorate(row, position);
         return row;
     }
 

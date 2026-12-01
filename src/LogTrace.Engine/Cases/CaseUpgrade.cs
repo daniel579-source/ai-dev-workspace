@@ -74,11 +74,9 @@ public static class CaseUpgrade
             {
                 store.CopyPreservedFrom(db);
                 var info = store.LoadInfo();
-                var (files, events, fields, effects) = CaseImporter.Rebuild(caseFolder, info.Plant, info.Correction, store, ct);
-                ct.ThrowIfCancellationRequested();
-                store.Rebuild(files, events, fields, effects, info, null, null,
-                    AuditEntry.Now("重建案件資料庫", info.Name,
-                        $"結構版本 {oldVersion?.ToString() ?? "不明"} → {SqliteEventStore.SchemaVersion}；事件 {events.Count} 筆；備份：{backup}"));
+                CaseImporter.Rebuild(caseFolder, info.Plant, info.Correction, store, info, null, null,
+                    n => AuditEntry.Now("重建案件資料庫", info.Name,
+                        $"結構版本 {oldVersion?.ToString() ?? "不明"} → {SqliteEventStore.SchemaVersion}；事件 {n} 筆；備份：{backup}"), ct);
                 store.Checkpoint();
             }
             // 3. 成功後才取代

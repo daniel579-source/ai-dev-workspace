@@ -108,19 +108,42 @@ public sealed class SqliteEventStore : IEventStore
     public (string? Json, string? SourcePath) LoadPlantSnapshot() =>
         (TryGetMeta("plant_snapshot"), TryGetMeta("plant_source") is { Length: > 0 } p ? p : null);
 
-    public void Rebuild(IReadOnlyList<StoredFile> files, IReadOnlyList<LogEvent> events, IReadOnlyList<EventField> fields,
-        IReadOnlyList<EventEffect> effects, CaseInfo info, string? snapshotJson, string? sourcePath, AuditEntry audit)
+    public void Rebuild(IReadOnlyList<StoredFile> files, StagedEvents events, FieldExtractor extractor, CaseInfo info,
+        string? snapshotJson, string? sourcePath, AuditEntry audit, CancellationToken ct = default)
     {
-        using var tx = _conn.BeginTransaction();
-        WriteContent(files, events, fields, effects);
-        WriteInfo(info);
-        if (snapshotJson is not null)
+        WithStaged(events, ct, () =>
         {
-            SetMeta("plant_snapshot", snapshotJson);
-            SetMeta("plant_source", sourcePath ?? "");
+            using var tx = _conn.BeginTransaction();
+            WriteContent(files, events, extractor, ct);
+            WriteInfo(info);
+            if (snapshotJson is not null)
+            {
+                SetMeta("plant_snapshot", snapshotJson);
+                SetMeta("plant_source", sourcePath ?? "");
+            }
+            InsertAudit(audit);
+            tx.Commit();
+        });
+    }
+
+    /// <summary>排序暫存事件，附加到這條連線執行 write（在 write 中開始與完成交易），之後卸離。</summary>
+    void WithStaged(StagedEvents events, CancellationToken ct, Action write)
+    {
+        events.Sort(ct);
+        using (var attach = _conn.CreateCommand())
+        {
+            attach.CommandText = $"ATTACH DATABASE $p AS {StagedEvents.Schema}";
+            attach.Parameters.AddWithValue("$p", events.Path);
+            attach.ExecuteNonQuery();
         }
-        InsertAudit(audit);
-        tx.Commit();
+        try
+        {
+            write();
+        }
+        finally
+        {
+            Exec($"DETACH DATABASE {StagedEvents.Schema}");
+        }
     }
 
     /// <summary>案件資料庫記錄的結構版本；沒有記錄或讀不了時為 null。</summary>
@@ -217,8 +240,12 @@ public sealed class SqliteEventStore : IEventStore
         return (long)cmd.ExecuteScalar()!;
     }
 
-    public void SaveImport(ImportRecord import, IReadOnlyList<StoredFile> files, IReadOnlyList<LogEvent> events,
-        IReadOnlyList<EventField> fields, IReadOnlyList<EventEffect> effects, IReadOnlyList<AuditEntry> audit)
+    public void SaveImport(ImportRecord import, IReadOnlyList<StoredFile> files, StagedEvents events, FieldExtractor extractor,
+        IReadOnlyList<AuditEntry> audit, CancellationToken ct = default) =>
+        WithStaged(events, ct, () => SaveImportCore(import, files, events, extractor, audit, ct));
+
+    void SaveImportCore(ImportRecord import, IReadOnlyList<StoredFile> files, StagedEvents events, FieldExtractor extractor,
+        IReadOnlyList<AuditEntry> audit, CancellationToken ct)
     {
         using var tx = _conn.BeginTransaction();
         using (var cmd = _conn.CreateCommand())
@@ -232,26 +259,34 @@ public sealed class SqliteEventStore : IEventStore
             cmd.Parameters.AddWithValue("$c", (object?)import.ArchiveCopy ?? DBNull.Value);
             cmd.ExecuteNonQuery();
         }
-        WriteContent(files, events, fields, effects);
+        WriteContent(files, events, extractor, ct);
         foreach (var a in audit) InsertAudit(a);
         tx.Commit();
     }
 
-    /// <summary>以新的內容取代案件中所有的檔案版本、事件、解析欄位、效果與搜尋用文字（在呼叫端的交易中）。</summary>
-    void WriteContent(IReadOnlyList<StoredFile> files, IReadOnlyList<LogEvent> events, IReadOnlyList<EventField> fields, IReadOnlyList<EventEffect> effects)
+    /// <summary>
+    /// 以新的內容取代案件中所有的檔案版本、事件、解析欄位、效果與搜尋用文字（在呼叫端的交易中；暫存事件已附加）。
+    /// 事件依暫存的排序結果寫入；解析欄位、效果與搜尋用文字依事件序號分頁讀出後產生，不把整個案件放進記憶體（ADR-0031 第 9 點）。
+    /// </summary>
+    void WriteContent(IReadOnlyList<StoredFile> files, StagedEvents events, FieldExtractor extractor, CancellationToken ct)
     {
         Exec("DELETE FROM events; DELETE FROM files; DELETE FROM event_fields; DELETE FROM event_effects; DELETE FROM event_search;");
+        Exec("CREATE TEMP TABLE IF NOT EXISTS staged_file_map(file_no INTEGER PRIMARY KEY, file_id INTEGER NOT NULL); DELETE FROM temp.staged_file_map;");
 
-        var activeIds = new Dictionary<string, long>(StringComparer.Ordinal);
+        using (var map = _conn.CreateCommand())
         using (var cmd = _conn.CreateCommand())
         {
+            map.CommandText = "INSERT INTO temp.staged_file_map VALUES($n,$id)";
+            var mapNo = map.Parameters.Add(new SqliteParameter { ParameterName = "$n" });
+            var mapId = map.Parameters.Add(new SqliteParameter { ParameterName = "$id" });
             cmd.CommandText = """
                 INSERT INTO files(rel_path, version, storage_path, active, module, day_folder, logger, stream_key,
                                   size, sha256, encoding, event_count, unparsable, import_id, source_path, imported_at)
                 VALUES($rp,$v,$sp,$a,$m,$d,$l,$sk,$s,$h,$e,$n,$u,$i,$src,$at) RETURNING file_id
                 """;
-            foreach (var f in files)
+            for (int i = 0; i < files.Count; i++)
             {
+                var f = files[i];
                 cmd.Parameters.Clear();
                 cmd.Parameters.AddWithValue("$rp", f.RelativePath);
                 cmd.Parameters.AddWithValue("$v", f.Version);
@@ -270,42 +305,50 @@ public sealed class SqliteEventStore : IEventStore
                 cmd.Parameters.AddWithValue("$src", f.SourcePath);
                 cmd.Parameters.AddWithValue("$at", Iso(f.ImportedAt));
                 var id = (long)cmd.ExecuteScalar()!;
-                if (f.Active) activeIds[f.RelativePath] = id;
+                (mapNo.Value, mapId.Value) = (i, id);
+                map.ExecuteNonQuery();
             }
         }
+        ct.ThrowIfCancellationRequested();
+
+        // 依排序結果寫入（ord 依序號掃描，事件依序號順序加入）；「同時間戳記」在這裡加上
+        const string s = StagedEvents.Schema;
         using (var cmd = _conn.CreateCommand())
         {
-            cmd.CommandText = "INSERT INTO events VALUES($seq,$f,$ls,$le,$bo,$bl,$ts,$raw,$lv,$lg,$msg,$fl)";
-            var p = new[] { "$seq", "$f", "$ls", "$le", "$bo", "$bl", "$ts", "$raw", "$lv", "$lg", "$msg", "$fl" }
-                .Select(n => cmd.Parameters.Add(new SqliteParameter { ParameterName = n })).ToArray();
-            cmd.Prepare();
-            foreach (var e in events)
-            {
-                p[0].Value = e.Sequence;
-                p[1].Value = activeIds[e.Source.RelativePath];
-                p[2].Value = e.Source.LineStart;
-                p[3].Value = e.Source.LineEnd;
-                p[4].Value = e.Source.ByteOffset;
-                p[5].Value = e.Source.ByteLength;
-                p[6].Value = e.Timestamp.Ticks;
-                p[7].Value = e.RawTimestamp;
-                p[8].Value = e.Level;
-                p[9].Value = e.Logger;
-                p[10].Value = e.Message;
-                p[11].Value = (int)e.Flags;
-                cmd.ExecuteNonQuery();
-            }
+            cmd.CommandTimeout = 0;
+            cmd.CommandText = $"""
+                INSERT INTO events(seq, file_id, line_start, line_end, byte_offset, byte_len, ts, raw_ts, level, logger, message, flags)
+                SELECT o.seq, m.file_id, x.line_start, x.line_end, x.byte_offset, x.byte_len, x.ts, x.raw_ts, x.level, x.logger, x.message,
+                       x.flags | CASE WHEN (x.flags & {(int)EventFlags.TimeInvalid}) = 0 AND x.ts IN (SELECT ts FROM {s}.same_ts)
+                                      THEN {(int)EventFlags.SameTimestamp} ELSE 0 END
+                FROM {s}.ord o
+                JOIN {s}.staged x ON x.rowid = o.r
+                JOIN temp.staged_file_map m ON m.file_no = x.file_no
+                ORDER BY o.seq
+                """;
+            cmd.ExecuteNonQuery();
         }
-        InsertFields(fields);
-        InsertEffects(effects);
-        InsertSearchText(events.Select(e => (e.Sequence, e.Message)));
+        Exec("DELETE FROM temp.staged_file_map;");
+
+        // 解析欄位、效果與搜尋用文字：依事件序號分頁
+        WriteFields(extractor, withSearchText: true, ct);
 
         // 全文索引依日分片：記錄每個日期資料夾的事件序號範圍；內容版本改變，舊的分片不再使用
-        var dayOf = files.Where(f => f.Active).ToDictionary(f => f.RelativePath, f => f.DayFolder, StringComparer.Ordinal);
-        var days = events.GroupBy(e => dayOf[e.Source.RelativePath])
-            .Select(g => new SearchDay(g.Key, g.Min(e => e.Sequence), g.Max(e => e.Sequence),
-                files.Where(f => f.Active && f.DayFolder == g.Key).Sum(f => f.Size)))
-            .OrderBy(d => d.Day, StringComparer.Ordinal).ToList();
+        var days = new List<SearchDay>();
+        using (var cmd = _conn.CreateCommand())
+        {
+            cmd.CommandText = """
+                SELECT f.day_folder, min(e.seq), max(e.seq) FROM events e JOIN files f ON f.file_id = e.file_id
+                GROUP BY f.day_folder
+                """;
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                var day = r.GetString(0);
+                days.Add(new SearchDay(day, r.GetInt64(1), r.GetInt64(2), files.Where(f => f.Active && f.DayFolder == day).Sum(f => f.Size)));
+            }
+        }
+        days = days.OrderBy(d => d.Day, StringComparer.Ordinal).ToList();
         SetMeta("search_days", JsonSerializer.Serialize(days));
         SetMeta("content_version", Guid.NewGuid().ToString("N"));
         _days = days;
@@ -565,15 +608,37 @@ public sealed class SqliteEventStore : IEventStore
         return list;
     }
 
-    public void ReplaceFields(IReadOnlyList<EventField> fields, IReadOnlyList<EventEffect> effects, CaseInfo info, AuditEntry audit)
+    public long ReplaceFields(FieldExtractor extractor, CaseInfo info, Func<long, AuditEntry> audit, CancellationToken ct = default)
     {
         using var tx = _conn.BeginTransaction();
         Exec("DELETE FROM event_fields; DELETE FROM event_effects;");
-        InsertFields(fields);
-        InsertEffects(effects);
+        var count = WriteFields(extractor, withSearchText: false, ct);
         SetMeta("parse_rules", JsonSerializer.Serialize(info.Plant.ParseRules));
-        InsertAudit(audit);
+        InsertAudit(audit(count));
         tx.Commit();
+        return count;
+    }
+
+    /// <summary>每頁讀出的事件數（解析欄位、效果與搜尋用文字分頁產生，ADR-0031 第 9 點）。</summary>
+    const int WritePageSize = 10_000;
+
+    /// <summary>依事件序號分頁讀出案件的事件，寫入解析欄位與效果（及搜尋用文字）；傳回欄位值的數目。在呼叫端的交易中。</summary>
+    long WriteFields(FieldExtractor extractor, bool withSearchText, CancellationToken ct)
+    {
+        long next = 1, count = 0;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            var page = ReadEvents(_conn, next, WritePageSize);
+            if (page.Count == 0) break;
+            var (fields, effects) = extractor.ExtractAllWithEffects(page);
+            InsertFields(fields);
+            InsertEffects(effects);
+            if (withSearchText) InsertSearchText(page.Select(e => (e.Sequence, e.Message)));
+            count += fields.Count;
+            next = page[^1].Sequence + 1;
+        }
+        return count;
     }
 
     void InsertFields(IReadOnlyList<EventField> fields)

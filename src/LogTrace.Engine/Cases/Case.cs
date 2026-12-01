@@ -179,24 +179,12 @@ public sealed class Case : IDisposable
     {
         foreach (var rule in rules)
             if (FieldExtractor.Check(rule) is { } problem) throw new ArgumentException(problem, nameof(rules));
-        var extractor = new FieldExtractor(rules);
-        var fields = new List<EventField>();
-        var effects = new List<EventEffect>();
-        long next = 1;
-        while (true)
-        {
-            ct.ThrowIfCancellationRequested();
-            var page = _store.GetEvents(next, 10_000);
-            if (page.Count == 0) break;
-            var (f, x) = extractor.ExtractAllWithEffects(page);
-            fields.AddRange(f);
-            effects.AddRange(x);
-            next = page[^1].Sequence + 1;
-        }
+        // 依事件序號分頁產生並寫入，不把所有欄位同時放進記憶體（ADR-0031 第 9 點）
         var info = Info with { Plant = Info.Plant with { ParseRules = [.. rules] } };
-        _store.ReplaceFields(fields, effects, info, AuditEntry.Now("重新解析欄位", Info.Name, $"{rules.Count} 條規則；{fields.Count} 個欄位值"));
+        var count = _store.ReplaceFields(new FieldExtractor(rules), info,
+            n => AuditEntry.Now("重新解析欄位", Info.Name, $"{rules.Count} 條規則；{n} 個欄位值"), ct);
         Info = info;
-        return fields.Count;
+        return (int)count;
     }
 
     /// <summary>
@@ -290,10 +278,9 @@ public sealed class Case : IDisposable
         var plant = document.ToPlantConfig();
         foreach (var rule in plant.ParseRules)
             if (FieldExtractor.Check(rule) is { } problem) throw new ArgumentException(problem, nameof(document));
-        var (files, events, fields, effects) = CaseImporter.Rebuild(Folder, plant, Info.Correction, _store, ct);
         var info = Info with { Plant = plant };
-        _store.Rebuild(files, events, fields, effects, info, PlantConfigFile.Serialize(document), sourcePath,
-            AuditEntry.Now("套用新版廠別設定", plant.Name, $"修訂 {Info.Plant.Revision} → {plant.Revision}；事件 {events.Count} 筆"));
+        CaseImporter.Rebuild(Folder, plant, Info.Correction, _store, info, PlantConfigFile.Serialize(document), sourcePath,
+            n => AuditEntry.Now("套用新版廠別設定", plant.Name, $"修訂 {Info.Plant.Revision} → {plant.Revision}；事件 {n} 筆"), ct);
         Info = info;
         _activeFiles = null;
     }
@@ -305,10 +292,9 @@ public sealed class Case : IDisposable
     public bool SetTimeCorrection(TimeCorrection correction, CancellationToken ct = default)
     {
         if (correction.Equals(Info.Correction)) return false;
-        var (files, events, fields, effects) = CaseImporter.Rebuild(Folder, Plant, correction, _store, ct);
         var info = Info with { Correction = correction };
-        _store.Rebuild(files, events, fields, effects, info, null, null,
-            AuditEntry.Now("設定時間偏移量", Info.Name, $"{Info.Correction.Describe()} → {correction.Describe()}；事件 {events.Count} 筆"));
+        CaseImporter.Rebuild(Folder, Plant, correction, _store, info, null, null,
+            n => AuditEntry.Now("設定時間偏移量", Info.Name, $"{Info.Correction.Describe()} → {correction.Describe()}；事件 {n} 筆"), ct);
         Info = info;
         _activeFiles = null;
         return true;

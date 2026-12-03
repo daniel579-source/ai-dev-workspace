@@ -1,0 +1,91 @@
+{
+  "environment": {
+    "os": "Microsoft Windows 10.0.26300",
+    "framework": ".NET 10.0.15",
+    "self_contained": true,
+    "runtime_dir": "C:\\Users\\Daniel\\AppData\\Local\\Temp\\uispike-src",
+    "sqlite": "sqlite 3.53.3, trigram match=1",
+    "fts5_trigram_ok": true,
+    "nfkc_ok": true,
+    "nfkc_detail": "NFKC OK",
+    "normalization_cases_passed": "14/14",
+    "icu": "ICU",
+    "wpf_render_tier": 2
+  },
+  "事件清單（DataGrid）：連續捲動（每格約 300 px）": {
+    "Frames": 300,
+    "AvgMs": 86.88321966666672,
+    "P95Ms": 146.28689999999915,
+    "MaxMs": 204.4306999999999,
+    "Over33": 300,
+    "Fps": 11.509702377934046,
+    "WorkAvgMs": 82.84497299999997,
+    "WorkP95Ms": 138.5313
+  },
+  "事件清單（DataGrid）：拖曳捲軸（每格跳到隨機位置）": {
+    "Frames": 200,
+    "AvgMs": 88.21704099999995,
+    "P95Ms": 110.33470000000125,
+    "MaxMs": 134.86559999999918,
+    "Over33": 200,
+    "Fps": 11.335678329995227,
+    "WorkAvgMs": 84.55992650000003,
+    "WorkP95Ms": 99.33349999999882
+  },
+  "事件清單（ListView）：連續捲動（每格約 300 px）": {
+    "Frames": 300,
+    "AvgMs": 52.44211533333335,
+    "P95Ms": 70.94570000000022,
+    "MaxMs": 142.71039999999948,
+    "Over33": 300,
+    "Fps": 19.068643468017743,
+    "WorkAvgMs": 50.09714866666665,
+    "WorkP95Ms": 66.22230000000013
+  },
+  "事件清單（ListView）：拖曳捲軸（每格跳到隨機位置）": {
+    "Frames": 200,
+    "AvgMs": 61.897112499999984,
+    "P95Ms": 85.80779999999959,
+    "MaxMs": 100.57589999999982,
+    "Over33": 200,
+    "Fps": 16.155842487805877,
+    "WorkAvgMs": 59.050195499999994,
+    "WorkP95Ms": 72.03329999999914
+  },
+  "時間軸：縮放＋平移": {
+    "Frames": 300,
+    "AvgMs": 16.832128666666655,
+    "P95Ms": 18.540599999999813,
+    "MaxMs": 45.77889999999999,
+    "Over33": 3,
+    "Fps": 59.410192246233265,
+    "WorkAvgMs": 2.5954909999999853,
+    "WorkP95Ms": 4.6959000000000515
+  },
+  "Layout 畫布：拖曳元素": {
+    "Frames": 300,
+    "AvgMs": 18.881209666666656,
+    "P95Ms": 37.90020000000004,
+    "MaxMs": 49.104599999999664,
+    "Over33": 24,
+    "Fps": 52.96270830387653,
+    "WorkAvgMs": 0.8977990000000162,
+    "WorkP95Ms": 1.4431
+  },
+  "Layout 畫布：縮放＋平移": {
+    "Frames": 300,
+    "AvgMs": 17.843525000000003,
+    "P95Ms": 29.93509999999992,
+    "MaxMs": 46.57119999999986,
+    "Over33": 10,
+    "Fps": 56.04273819214532,
+    "WorkAvgMs": 0.05561766666665964,
+    "WorkP95Ms": 0.06350000000009004
+  },
+  "layout_roundtrip": {
+    "changed_differs": true,
+    "restored_equals_original": true,
+    "corrupt_file_falls_back": true,
+    "all_contents_present_after_restore": true
+  }
+}

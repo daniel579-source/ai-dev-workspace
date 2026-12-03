@@ -31,6 +31,8 @@ static class UiHelper
                 "prep" => ui.Prepare(args[3], args[4], args[5]),
                 "status" => ui.SearchStatus(),
                 "first-row" => ui.FirstEventRow(),
+                "timeline" => ui.TimelineEnds(),
+                "moment" => ui.CurrentTime(),
                 _ => throw new ArgumentException("不認得的動作：" + args[2]),
             });
             return 0;
@@ -156,6 +158,22 @@ static class UiHelper
             var row = Retry.WhileNull(() => list.FindFirstDescendant(cf.ByControlType(ControlType.DataItem).Or(cf.ByControlType(ControlType.ListItem))),
                 TimeSpan.FromSeconds(30)).Result ?? throw new InvalidOperationException("事件清單沒有列");
             return Point(row, 60);
+        }
+
+        /// <summary>時間軸面板的「目前時刻：…」（確認拖曳確實改變了時刻，#252）。</summary>
+        public string CurrentTime() => Text("CurrentTime");
+
+        /// <summary>時間軸總覽與細部拖曳的起點與終點（左右各留 5%）：「x,y x,y x,y x,y」（#252）。</summary>
+        public string TimelineEnds()
+        {
+            ShowPanel("時間軸");
+            static string Ends(AutomationElement e)
+            {
+                var b = e.BoundingRectangle;
+                int y = (int)(b.Top + b.Height / 2), margin = (int)(b.Width * 0.05);
+                return $"{(int)b.Left + margin},{y} {(int)b.Right - margin},{y}";
+            }
+            return $"{Ends(In("OverviewTimeline"))} {Ends(In("DetailTimeline"))}";
         }
     }
 }

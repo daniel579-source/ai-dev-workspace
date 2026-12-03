@@ -9,6 +9,8 @@ public static class Targets
     public const double HangSeconds = 1.0;
     public const double ArrowStepSeconds = 0.3;
     public const double ExitSeconds = 5.0;
+    /// <summary>時間軸拖曳每一步最慢（#252，使用者決定 2026-12-03）。</summary>
+    public const double TimelineDragStepSeconds = 0.1;
 }
 
 /// <summary>量測用的搜尋（engineer-pc-checklist.md 第 4 步的第 1、2、6、7 項；上次現場筆電在 2、6、7 項記憶體用完）。</summary>

@@ -350,8 +350,12 @@ public sealed class SqliteEventStore : IEventStore
         }
         days = days.OrderBy(d => d.Day, StringComparer.Ordinal).ToList();
         SetMeta("search_days", JsonSerializer.Serialize(days));
-        SetMeta("content_version", Guid.NewGuid().ToString("N"));
+        var version = Guid.NewGuid().ToString("N");
+        SetMeta("content_version", version);
+        // 搜尋用文字已與事件一起寫入：記錄對應的內容版本，開啟後第一次搜尋不必再掃過所有事件檢查（#238）
+        SetMeta(SearchTextVersionKey, version);
         _days = days;
+        _searchTextComplete = true;
     }
 
     /// <summary>正規化的搜尋用文字（ADR-0011 第 2 點：匯入時產生）。</summary>
@@ -371,14 +375,24 @@ public sealed class SqliteEventStore : IEventStore
 
     bool _searchTextComplete;
 
+    /// <summary>搜尋用文字完整時對應的內容版本（meta）。</summary>
+    const string SearchTextVersionKey = "search_text_version";
+
     public int EnsureSearchText()
     {
-        // 檢查要掃過所有事件（一天約 1 秒）：每次開啟只檢查一次；之後寫入事件時一定同時寫入搜尋用文字
+        // 寫入事件時一定同時寫入搜尋用文字，並記錄對應的內容版本：記錄與目前內容版本相同就不必檢查（#238）。
+        // 沒有記錄的案件（之前的版本建立）檢查一次：要掃過所有事件（七天份冷快取十幾秒），之後補上記錄
         if (_searchTextComplete) return 0;
         _searchTextComplete = true;
+        var version = GetContentVersion();
+        if (TryGetMeta(SearchTextVersionKey) == version) return 0;
         using var count = _conn.CreateCommand();
         count.CommandText = "SELECT count(*) FROM events e WHERE NOT EXISTS (SELECT 1 FROM event_search s WHERE s.seq = e.seq)";
-        if ((long)count.ExecuteScalar()! == 0) return 0;
+        if ((long)count.ExecuteScalar()! == 0)
+        {
+            SetMeta(SearchTextVersionKey, version);
+            return 0;
+        }
         var missing = new List<(long, string)>();
         using (var cmd = _conn.CreateCommand())
         {
@@ -388,6 +402,7 @@ public sealed class SqliteEventStore : IEventStore
         }
         using var tx = _conn.BeginTransaction();
         InsertSearchText(missing);
+        SetMeta(SearchTextVersionKey, version);
         tx.Commit();
         return missing.Count;
     }
@@ -428,6 +443,12 @@ public sealed class SqliteEventStore : IEventStore
     /// <summary>掃描時每一片的事件數下限（一天也再分片，平行掃描）。</summary>
     const long MinScanChunk = 20_000;
 
+    /// <summary>
+    /// 掃描時每一片的事件數上限：每完成一片就送出一批結果，片太大時第一批要等很久
+    /// （七天份原本一片約 21 萬筆，第一批 2.3 秒；ADR-0031 第 2、7 點，#238 使用者決定）。
+    /// </summary>
+    const long MaxScanChunk = 50_000;
+
     public SearchOutcome Search(SearchQuery query, SearchIndex? index, SearchPath path, Action<SearchBatch>? onBatch, CancellationToken ct)
     {
         if (query.Validate() is { } error) throw new ArgumentException(error, nameof(query));
@@ -446,7 +467,7 @@ public sealed class SqliteEventStore : IEventStore
         var version = GetContentVersion();
         var (allTerms, anyTerms) = path == SearchPath.Auto && index is not null && !query.Regex ? IndexTerms(query) : ([], []);
         long total = days.Sum(d => d.LastSequence - d.FirstSequence + 1);
-        long chunk = Math.Max(MinScanChunk, total / (Environment.ProcessorCount * 2) + 1);
+        long chunk = Math.Clamp(total / (Environment.ProcessorCount * 2) + 1, MinScanChunk, MaxScanChunk);
         // 工作依時間先後排列（日期依序、每天內依事件序號），執行時依序領取：較早的結果先出現（ADR-0031 第 2 點，使用者決定）
         var units = new List<(int Day, Func<CancellationToken, List<long>> Run)>();
         int indexed = 0, scanned = 0;
@@ -480,8 +501,10 @@ public sealed class SqliteEventStore : IEventStore
         var report = new Lock();
         try
         {
+            // 每條工作執行緒都是專用的（LongRunning）：掃描會長時間佔住執行緒，交給執行緒集區時，
+            // 實際程式的第一次搜尋可能只分到少數執行緒，平行掃描變成幾乎單執行緒（七天份 27～39 秒，#238）
             int workers = Math.Min(Environment.ProcessorCount, Math.Max(1, units.Count));
-            Parallel.For(0, workers, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = workers }, _ =>
+            Task.WaitAll(Enumerable.Range(0, workers).Select(_ => Task.Factory.StartNew(() =>
             {
                 int i;
                 while ((i = Interlocked.Increment(ref next)) < units.Count)
@@ -497,7 +520,7 @@ public sealed class SqliteEventStore : IEventStore
                         onBatch?.Invoke(new SearchBatch(found, daysDone, days.Count, (double)done / units.Count));
                     }
                 }
-            });
+            }, ct, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray()); // 取消時也等工作執行緒停下，之後不再送出結果
         }
         catch (AggregateException) when (ct.IsCancellationRequested)
         {

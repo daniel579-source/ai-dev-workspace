@@ -136,7 +136,7 @@ public partial class MainWindow : Window
                 if (_vm!.IsPlaying) _playTimer.Start();
                 else _playTimer.Stop();
                 break;
-            case nameof(MainViewModel.SelectedEvent) when _vm?.SelectedEvent is { } selected:
+            case nameof(MainViewModel.SelectedEvent) when _vm?.SelectedEvent is { } selected && !_vm.IsRestoringSelection:
                 EventList.ScrollIntoView(selected); // 目前時刻移動時（方向鍵、播放、時間軸），事件清單跟著捲動
                 break;
             case nameof(MainViewModel.IsTrackView):

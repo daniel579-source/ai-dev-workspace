@@ -186,7 +186,7 @@ public sealed partial class MainViewModel
     /// <summary>搜尋結果改變後：畫面重新讀取各列，選取中的列就地更新。</summary>
     void RefreshMatches()
     {
-        Events.Refresh();
+        ChangeEventList(Events.Refresh, selectFirst: false);
         if (SelectedEvent is { } selected)
         {
             Decorate(selected);
@@ -257,6 +257,7 @@ public sealed partial class MainViewModel
         // 邊找邊顯示（ADR-0031 第 2 點）：引擎在背景執行緒送出每一批（序號轉成位置），畫面依間隔整批合併
         var pending = new ConcurrentQueue<int[]>();
         SearchBatch? latest = null;
+        var firstArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnBatch(SearchBatch b)
         {
             var positions = new int[b.Sequences.Count];
@@ -266,6 +267,7 @@ public sealed partial class MainViewModel
             Array.Resize(ref positions, n);
             pending.Enqueue(positions);
             Volatile.Write(ref latest, b);
+            firstArrived.TrySetResult();
         }
         bool started = false;
         void Apply()
@@ -307,7 +309,13 @@ public sealed partial class MainViewModel
         {
             var clock = Stopwatch.StartNew();
             var search = Task.Run(() => c.Search(query, SearchPath.Auto, OnBatch, cts.Token));
-            while (await Task.WhenAny(search, Task.Delay(SearchRefreshInterval)) != search) Apply();
+            // 第一批一到就顯示（不等更新間隔，#238 使用者決定）；之後每隔 SearchRefreshInterval 整批更新
+            while (true)
+            {
+                var tick = started ? Task.Delay(SearchRefreshInterval) : Task.WhenAny(Task.Delay(SearchRefreshInterval), firstArrived.Task);
+                if (await Task.WhenAny(search, tick) == search) break;
+                Apply();
+            }
             SearchOutcome outcome;
             try
             {
@@ -377,9 +385,36 @@ public sealed partial class MainViewModel
     /// <summary>依結果模式顯示：只顯示符合的，或顯示全部並標示符合的。選取的事件仍在清單中時保持選取。</summary>
     void ShowSearchResult()
     {
-        if (ShowAllWithMarks) Events.ShowAll();
-        else Events.Show(_matchPositions);
-        KeepSelection();
+        ChangeEventList(() =>
+        {
+            if (ShowAllWithMarks) Events.ShowAll();
+            else Events.Show(_matchPositions);
+        });
+    }
+
+    /// <summary>暫時取消選取中（選回同一筆事件，不必重新讀取詳細資訊；畫面也不必捲動到它）。</summary>
+    public bool IsRestoringSelection { get; private set; }
+
+    /// <summary>
+    /// 整批更新事件清單（ADR-0031，#238）：選取的事件仍在清單中時選回它，否則選第一筆（selectFirst 為 false 且原本沒有選取時維持不選）。
+    /// WPF 整批更新時（Selector.LocateSelectedItems）若選取的事件位置改變，會從第一列逐筆讀到它；
+    /// 選取的事件在第 30 萬列附近時畫面要停 1～2 秒。所以先暫時取消選取、更新後再選回（以二分搜尋找位置）。
+    /// 以 SelectedItem 選回時 WPF 不記住位置，下一次整批更新又要從頭找，所以每一處整批更新都要經過這裡。
+    /// </summary>
+    void ChangeEventList(Action change, bool selectFirst = true)
+    {
+        var keep = SelectedEvent;
+        if (keep is not null) Quietly(() => SelectedEvent = null);
+        change();
+        if (keep is not null && Events.ContainsSequence(keep.Sequence)) Quietly(() => SelectedEvent = keep);
+        else if (keep is not null || selectFirst) SelectedEvent = Events.Count > 0 ? Events[0] : null;
+
+        void Quietly(Action set)
+        {
+            IsRestoringSelection = true;
+            try { set(); }
+            finally { IsRestoringSelection = false; }
+        }
     }
 
     bool CanClearSearch() => SearchStatus is not null;
@@ -389,8 +424,7 @@ public sealed partial class MainViewModel
     void ClearSearch()
     {
         ResetSearch();
-        Events.ShowAll();
-        KeepSelection();
+        ChangeEventList(Events.ShowAll);
     }
 
     bool CanMoveMatch() => _lastQuery is not null && MatchCount > 0;
@@ -410,14 +444,6 @@ public sealed partial class MainViewModel
         int i = Array.BinarySearch(_matchPositions, current);
         int next = i >= 0 ? i + direction : direction > 0 ? ~i : ~i - 1;
         if (next >= 0 && next < _matchPositions.Length) SelectedEvent = Row(_matchPositions[next]);
-    }
-
-    /// <summary>清單內容改變後：選取的事件仍在清單中時保持選取，否則選第一筆。</summary>
-    void KeepSelection()
-    {
-        var selected = SelectedEvent;
-        if (selected is not null && Events.ContainsSequence(selected.Sequence)) return;
-        SelectedEvent = Events.Count > 0 ? Events[0] : null;
     }
 
     // ---- 個人資料遮罩（ADR-0009 第 1 點） ----

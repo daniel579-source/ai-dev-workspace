@@ -1,0 +1,1193 @@
+{
+  "model": "Qwen3-4B",
+  "modelPath": "qwen3-4b-cpu-int4",
+  "family": "Qwen",
+  "device": "CPU",
+  "hybrid": true,
+  "expand": true,
+  "examples": 12,
+  "processorCount": 22,
+  "loadSeconds": 3.6640715,
+  "peakWorkingSetMB": 4532.42578125,
+  "date": "2026-12-03 15:35",
+  "runs": [
+    {
+      "guided": false,
+      "fewShot": true,
+      "label": "只用提示詞／有範例",
+      "items": [
+        {
+          "id": "f01",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 981,
+          "outputTokens": 6,
+          "firstTokenSeconds": 17.3151907,
+          "totalSeconds": 23.898256099999998,
+          "decodeTokensPerSecond": 10.712186890811326,
+          "output": "{\"anyOf\":[\"掉落\"]}",
+          "llmInput": "有「掉落」的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"drop\", \"fall\", \"fallen\", \"dropped\"]}",
+            "promptTokens": 268,
+            "outputTokens": 19,
+            "totalSeconds": 6.1163073
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "drop",
+            "fall",
+            "fallen",
+            "dropped"
+          ],
+          "suggestions": [
+            {
+              "term": "drop",
+              "count": 2
+            }
+          ],
+          "expectSuggest": [
+            "drop",
+            "pallet drop"
+          ],
+          "suggestHit": true,
+          "suggestGood": 1
+        },
+        {
+          "id": "f02",
+          "exact": false,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": true,
+          "parts": {
+            "unsupported": false,
+            "allOf": false,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 980,
+          "outputTokens": 5,
+          "firstTokenSeconds": 17.5660005,
+          "totalSeconds": 17.9575969,
+          "decodeTokensPerSecond": 10.214598499884133,
+          "output": "{\"unsupported\": true}",
+          "llmInput": "風扇故障的事件",
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": false,
+            "allOf": false,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [],
+          "suggestions": [],
+          "expectSuggest": [
+            "fan failure",
+            "fan"
+          ],
+          "suggestHit": false,
+          "suggestGood": 0
+        },
+        {
+          "id": "f03",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 983,
+          "outputTokens": 8,
+          "firstTokenSeconds": 17.6801472,
+          "totalSeconds": 24.435961300000002,
+          "decodeTokensPerSecond": 10.966197167211938,
+          "output": "{\"anyOf\":[\"門沒關\"]}",
+          "llmInput": "有「門沒關」的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"door not closed\", \"door open\", \"door left open\"]}",
+            "promptTokens": 270,
+            "outputTokens": 19,
+            "totalSeconds": 6.1174889
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "door not closed",
+            "door open",
+            "door left open"
+          ],
+          "suggestions": [
+            {
+              "term": "door not closed",
+              "count": 6
+            }
+          ],
+          "expectSuggest": [
+            "door not closed",
+            "not closed"
+          ],
+          "suggestHit": true,
+          "suggestGood": 1
+        },
+        {
+          "id": "f04",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 982,
+          "outputTokens": 7,
+          "firstTokenSeconds": 17.6029094,
+          "totalSeconds": 24.1953485,
+          "decodeTokensPerSecond": 10.91166209346785,
+          "output": "{\"anyOf\":[\"超速\"]}",
+          "llmInput": "有「超速」的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"exceed speed\", \"over-speed\", \"speeding\"]}",
+            "promptTokens": 269,
+            "outputTokens": 18,
+            "totalSeconds": 6.0425687
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "exceed speed",
+            "over-speed",
+            "speeding"
+          ],
+          "suggestions": [],
+          "expectSuggest": [
+            "overspeed"
+          ],
+          "suggestHit": false,
+          "suggestGood": 0
+        },
+        {
+          "id": "f05",
+          "exact": false,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": true,
+          "parts": {
+            "unsupported": false,
+            "allOf": false,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 980,
+          "outputTokens": 5,
+          "firstTokenSeconds": 17.5948664,
+          "totalSeconds": 18.00604,
+          "decodeTokensPerSecond": 9.728251035572372,
+          "output": "{\"unsupported\": true}",
+          "llmInput": "找不到儲位的事件",
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": false,
+            "allOf": false,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [],
+          "suggestions": [],
+          "expectSuggest": [
+            "location not found",
+            "not found"
+          ],
+          "suggestHit": false,
+          "suggestGood": 0
+        },
+        {
+          "id": "f06",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 984,
+          "outputTokens": 13,
+          "firstTokenSeconds": 17.7372712,
+          "totalSeconds": 25.1699336,
+          "decodeTokensPerSecond": 11.454156742117092,
+          "output": "{\"anyOf\":[\"認證失敗\"],\"levels\":[\"ERROR\"]}",
+          "llmInput": "有「認證失敗」的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"authentication failed\", \"auth failure\", \"login failed\", \"logon failure\"]}",
+            "promptTokens": 271,
+            "outputTokens": 22,
+            "totalSeconds": 6.3850078
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": false,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "authentication failed",
+            "auth failure",
+            "login failed",
+            "logon failure"
+          ],
+          "suggestions": [
+            {
+              "term": "authentication failed",
+              "count": 5
+            }
+          ],
+          "expectSuggest": [
+            "authentication failed",
+            "authentication"
+          ],
+          "suggestHit": true,
+          "suggestGood": 1
+        },
+        {
+          "id": "f07",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 986,
+          "outputTokens": 20,
+          "firstTokenSeconds": 17.7185291,
+          "totalSeconds": 25.3566417,
+          "decodeTokensPerSecond": 11.572602120295617,
+          "output": "{\"modules\":[\"Server\"],\"levels\":[\"WARN\"],\"anyOf\":[\"磁碟已滿\",\"disk full\"]}",
+          "llmInput": "Server 的 WARN 有「磁碟已滿」",
+          "step2": {
+            "output": "{\"expansions\": [\"disk full\", \"storage full\", \"drive full\"]}",
+            "promptTokens": 271,
+            "outputTokens": 17,
+            "totalSeconds": 5.9963038
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "disk full",
+            "storage full",
+            "drive full"
+          ],
+          "suggestions": [
+            {
+              "term": "disk full",
+              "count": 1
+            }
+          ],
+          "expectSuggest": [
+            "disk full"
+          ],
+          "suggestHit": true,
+          "suggestGood": 1
+        },
+        {
+          "id": "f08",
+          "exact": false,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 981,
+          "outputTokens": 19,
+          "firstTokenSeconds": 17.6246445,
+          "totalSeconds": 19.169379,
+          "decodeTokensPerSecond": 11.652487854709008,
+          "output": "{\"levels\":[\"ERROR\"],\"expansions\":[\"memory insufficient\",\"memory not enough\",\"memory shortage\"]}",
+          "llmInput": "記憶體不足的紀錄",
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": false,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "memory insufficient",
+            "memory not enough",
+            "memory shortage"
+          ],
+          "suggestions": [],
+          "expectSuggest": [
+            "out of memory"
+          ],
+          "suggestHit": false,
+          "suggestGood": 0
+        },
+        {
+          "id": "f09",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 985,
+          "outputTokens": 14,
+          "firstTokenSeconds": 17.7563158,
+          "totalSeconds": 24.9187122,
+          "decodeTokensPerSecond": 11.4241172782304,
+          "output": "{\"anyOf\":[\"感測器異常\"],\"levels\":[\"ERROR\"]}",
+          "llmInput": "有「感測器異常」的事件",
+          "step2": {
+            "output": "{\"expansions\": [\"sensor anomaly\", \"sensor fault\", \"sensor error\"]}",
+            "promptTokens": 272,
+            "outputTokens": 17,
+            "totalSeconds": 6.0244529
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": false,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "sensor anomaly",
+            "sensor fault",
+            "sensor error"
+          ],
+          "suggestions": [
+            {
+              "term": "sensor fault",
+              "count": 14
+            }
+          ],
+          "expectSuggest": [
+            "sensor fault",
+            "sensor"
+          ],
+          "suggestHit": true,
+          "suggestGood": 1
+        },
+        {
+          "id": "f10",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 981,
+          "outputTokens": 9,
+          "firstTokenSeconds": 17.6191363,
+          "totalSeconds": 24.7586486,
+          "decodeTokensPerSecond": 11.073875205731827,
+          "output": "{\"allOf\":[\"原點復歸\"]}",
+          "llmInput": "原點復歸的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"origin reset\", \"origin restore\", \"reset to origin\", \"restore to origin\"]}",
+            "promptTokens": 271,
+            "outputTokens": 23,
+            "totalSeconds": 6.4170913
+          },
+          "exactRaw": true,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "origin reset",
+            "origin restore",
+            "reset to origin",
+            "restore to origin"
+          ],
+          "suggestions": [],
+          "expectSuggest": [
+            "homing"
+          ],
+          "suggestHit": false,
+          "suggestGood": 0
+        },
+        {
+          "id": "f11",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 982,
+          "outputTokens": 7,
+          "firstTokenSeconds": 17.601465,
+          "totalSeconds": 23.987610500000002,
+          "decodeTokensPerSecond": 10.868905600837625,
+          "output": "{\"anyOf\":[\"暫停\"]}",
+          "llmInput": "有「暫停」的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"pause\", \"paused\", \"suspended\"]}",
+            "promptTokens": 269,
+            "outputTokens": 15,
+            "totalSeconds": 5.834112
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "pause",
+            "paused",
+            "suspended"
+          ],
+          "suggestions": [
+            {
+              "term": "pause",
+              "count": 7
+            },
+            {
+              "term": "paused",
+              "count": 7
+            }
+          ],
+          "expectSuggest": [
+            "paused",
+            "pause"
+          ],
+          "suggestHit": true,
+          "suggestGood": 2
+        },
+        {
+          "id": "f12",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 986,
+          "outputTokens": 15,
+          "firstTokenSeconds": 17.7332635,
+          "totalSeconds": 24.7022123,
+          "decodeTokensPerSecond": 11.611224039480138,
+          "output": "{\"allOf\":[\"中止\"],\"modules\":[\"〔編號〕\"]}}",
+          "llmInput": "〔編號〕 被中止的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"halt\", \"stop\", \"suspend\"]}",
+            "promptTokens": 269,
+            "outputTokens": 14,
+            "totalSeconds": 5.7632189
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": false,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "halt",
+            "stop",
+            "suspend"
+          ],
+          "suggestions": [],
+          "expectSuggest": [
+            "aborted",
+            "abort"
+          ],
+          "suggestHit": false,
+          "suggestGood": 0
+        },
+        {
+          "id": "f13",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 982,
+          "outputTokens": 7,
+          "firstTokenSeconds": 17.5833268,
+          "totalSeconds": 24.0811815,
+          "decodeTokensPerSecond": 10.753848354248907,
+          "output": "{\"anyOf\":[\"低速\"]}",
+          "llmInput": "有「低速」的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"low speed\", \"slow speed\", \"low velocity\"]}",
+            "promptTokens": 269,
+            "outputTokens": 17,
+            "totalSeconds": 5.9399149
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "low speed",
+            "slow speed",
+            "low velocity"
+          ],
+          "suggestions": [
+            {
+              "term": "low speed",
+              "count": 18
+            }
+          ],
+          "expectSuggest": [
+            "low speed"
+          ],
+          "suggestHit": true,
+          "suggestGood": 1
+        },
+        {
+          "id": "f14",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 982,
+          "outputTokens": 7,
+          "firstTokenSeconds": 17.6232267,
+          "totalSeconds": 24.2463444,
+          "decodeTokensPerSecond": 10.89016380439883,
+          "output": "{\"anyOf\":[\"異物\"]}",
+          "llmInput": "有「異物」的事件",
+          "step2": {
+            "output": "{\"expansions\": [\"foreign object\", \"foreign material\", \"contaminant\"]}",
+            "promptTokens": 269,
+            "outputTokens": 18,
+            "totalSeconds": 6.0721618
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "foreign object",
+            "foreign material",
+            "contaminant"
+          ],
+          "suggestions": [
+            {
+              "term": "foreign object",
+              "count": 2
+            }
+          ],
+          "expectSuggest": [
+            "foreign object"
+          ],
+          "suggestHit": true,
+          "suggestGood": 1
+        },
+        {
+          "id": "f15",
+          "exact": false,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": true,
+          "parts": {
+            "unsupported": false,
+            "allOf": false,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 979,
+          "outputTokens": 5,
+          "firstTokenSeconds": 17.5717238,
+          "totalSeconds": 17.9545803,
+          "decodeTokensPerSecond": 10.447778736941935,
+          "output": "{\"unsupported\": true}",
+          "llmInput": "位置偏差的紀錄",
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": false,
+            "allOf": false,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [],
+          "suggestions": [],
+          "expectSuggest": [
+            "position deviation",
+            "deviation"
+          ],
+          "suggestHit": false,
+          "suggestGood": 0
+        },
+        {
+          "id": "f16",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 984,
+          "outputTokens": 15,
+          "firstTokenSeconds": 17.6166451,
+          "totalSeconds": 24.638483,
+          "decodeTokensPerSecond": 11.605850077949867,
+          "output": "{\"allOf\":[\"充電\"],\"modules\":[\"〔編號〕\"]}`",
+          "llmInput": "〔編號〕 充電的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"charge\", \"charging\", \"power up\"]}",
+            "promptTokens": 269,
+            "outputTokens": 15,
+            "totalSeconds": 5.8155497
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": false,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "charge",
+            "charging",
+            "power up"
+          ],
+          "suggestions": [
+            {
+              "term": "charging",
+              "count": 61
+            }
+          ],
+          "expectSuggest": [
+            "charging"
+          ],
+          "suggestHit": true,
+          "suggestGood": 1
+        },
+        {
+          "id": "f17",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 982,
+          "outputTokens": 7,
+          "firstTokenSeconds": 17.6258847,
+          "totalSeconds": 24.1309745,
+          "decodeTokensPerSecond": 10.870601075392338,
+          "output": "{\"anyOf\":[\"待機\"]}",
+          "llmInput": "有「待機」的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"standby\", \"stand by\", \"wait mode\"]}",
+            "promptTokens": 269,
+            "outputTokens": 17,
+            "totalSeconds": 5.9531424
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "standby",
+            "stand by",
+            "wait mode"
+          ],
+          "suggestions": [
+            {
+              "term": "standby",
+              "count": 64
+            },
+            {
+              "term": "stand by",
+              "count": 64
+            }
+          ],
+          "expectSuggest": [
+            "standby"
+          ],
+          "suggestHit": true,
+          "suggestGood": 2
+        },
+        {
+          "id": "f18",
+          "exact": false,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 984,
+          "outputTokens": 20,
+          "firstTokenSeconds": 17.6680338,
+          "totalSeconds": 19.291039,
+          "decodeTokensPerSecond": 11.706678450568107,
+          "output": "{\"modules\":[\"EXE\"],\"levels\":[\"ERROR\"],\"expansions\":[\"connection refused\",\"rejected connection\"]}",
+          "llmInput": "EXE 連線被拒的 ERROR",
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "connection refused",
+            "rejected connection"
+          ],
+          "suggestions": [
+            {
+              "term": "connection refused",
+              "count": 12
+            }
+          ],
+          "expectSuggest": [
+            "connection refused",
+            "refused"
+          ],
+          "suggestHit": true,
+          "suggestGood": 1
+        },
+        {
+          "id": "f19",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 987,
+          "outputTokens": 19,
+          "firstTokenSeconds": 17.6932081,
+          "totalSeconds": 25.6570542,
+          "decodeTokensPerSecond": 11.68376867488147,
+          "output": "{\"noneOf\":[\"heartbeat\"],\"anyOf\":[\"感測器異常\",\"異物\"]}}",
+          "llmInput": "有感測器異常或異物，不要 heartbeat",
+          "step2": {
+            "output": "{\"expansions\": [\"sensor fault\", \"foreign object\", \"foreign body\", \"contaminant\"]}",
+            "promptTokens": 275,
+            "outputTokens": 22,
+            "totalSeconds": 6.4232473
+          },
+          "exactRaw": true,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "sensor fault",
+            "foreign object",
+            "foreign body",
+            "contaminant"
+          ],
+          "suggestions": [
+            {
+              "term": "sensor fault",
+              "count": 14
+            },
+            {
+              "term": "foreign object",
+              "count": 2
+            }
+          ],
+          "expectSuggest": [
+            "sensor fault",
+            "sensor",
+            "foreign object"
+          ],
+          "suggestHit": true,
+          "suggestGood": 2
+        },
+        {
+          "id": "f20",
+          "exact": true,
+          "valid": true,
+          "error": null,
+          "expectUnsupported": false,
+          "actualUnsupported": false,
+          "parts": {
+            "unsupported": true,
+            "allOf": true,
+            "anyOf": true,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "promptTokens": 986,
+          "outputTokens": 11,
+          "firstTokenSeconds": 17.7069696,
+          "totalSeconds": 24.432307899999998,
+          "decodeTokensPerSecond": 11.354779635520678,
+          "output": "{\"anyOf\":[\"原點復歸逾時\"]}",
+          "llmInput": "有「原點復歸逾時」的紀錄",
+          "step2": {
+            "output": "{\"expansions\": [\"origin\", \"reset\", \"timeout\"]}",
+            "promptTokens": 273,
+            "outputTokens": 14,
+            "totalSeconds": 5.8446519
+          },
+          "exactRaw": false,
+          "partsRaw": {
+            "unsupported": true,
+            "allOf": false,
+            "anyOf": false,
+            "noneOf": true,
+            "from": true,
+            "to": true,
+            "modules": true,
+            "levels": true,
+            "fields": true
+          },
+          "hints": [],
+          "expansions": [
+            "origin",
+            "reset",
+            "timeout"
+          ],
+          "suggestions": [
+            {
+              "term": "timeout",
+              "count": 3
+            }
+          ],
+          "expectSuggest": [
+            "homing timeout",
+            "homing"
+          ],
+          "suggestHit": false,
+          "suggestGood": 0
+        }
+      ]
+    }
+  ]
+}

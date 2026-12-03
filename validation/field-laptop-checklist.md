@@ -172,3 +172,21 @@ foreach ($s in 'main', 'holdout4', 'words', 'words2') {
 ## 6. 結束
 
 以下資料夾可以整個刪除：`D:\LT-uptest`、`D:\perf`、`D:\field-kit`。工程師自己的 `D:\LogTrace` 沒有被用到。
+
+## 7. 第二次（#238、ADR-0031 第 8 點）
+
+第一次（2026-12-01）中途因記憶體用完而重新開機，結果見 `results/field-laptop-partial-2026-12-01.md`。ADR-0031 處理後，以現場腳本 `field-retest.ps1`（「執行現場重測.bat」，可續跑，結果在 `D:\field-kit\results-2\`）重測：
+
+| 部分 | 內容 |
+|---|---|
+| 一 | E-7、E-8 重測，這次是 0.20.0 → 0.21.0（筆電上已是第一次升級後的 0.20.0）；E-9 新版可以用、E-11 防毒 |
+| 二 | `LogTrace.Measure`（`tools/LogTrace.Measure/README.md`）自動量 ADR-0031 第 7 點，約 20 分鐘，期間不碰滑鼠與鍵盤 |
+| 二 | 上次當機與筆數不同的搜尋：七天份第 1、2、6、7 項，一天份第 7 項；邊找邊顯示、取消、關閉時間；七天份事件清單手感 |
+| 二 | 正規化與 UiSpike（上次沒做） |
+| 三 | LLM 四個題組（上次沒做） |
+
+- **腳本修正**：問 Y／N 前先請使用者點一下腳本視窗並按 Enter；升級確認畫面一律用滑鼠按。上次 E-7 的按鍵 Y 被升級確認畫面當成「是」。
+- **要帶的檔案**（筆電上已有的 `perf-logs\`、`LlmQuery\`、`llm-query\`、`models\`、`tv-uispike.zip` 不用再帶）：`upgrade\LogTrace-0.21.0-app.zip`、`Measure\`（發佈的量測程式）、`field-retest.ps1`、`執行現場重測.bat`。
+- D 槽要有約 35 GB 可用空間（七天份量測約 25 GB）；不夠時先刪除 `D:\perf\lt` 以外不需要的資料。
+
+**結果（2026-12-02～03）**：`results/field-laptop-retest-2026-12-03.md`。ADR-0031 第 7 點全部通過；E-7、E-8 因確認畫面在前景時按了 Enter 而不採用，改在開發電腦重做並符合（#251 把預設按鈕改成「否」）；正規化、LLM 依使用者決定算通過；時間軸縮放另開 #252。

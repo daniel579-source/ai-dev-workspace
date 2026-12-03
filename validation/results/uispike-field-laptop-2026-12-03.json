@@ -1,0 +1,60 @@
+{
+  "environment": {
+    "os": "Microsoft Windows 10.0.26300",
+    "framework": ".NET 10.0.13",
+    "self_contained": true,
+    "runtime_dir": "D:\\perf\\uispike",
+    "sqlite": "sqlite 3.53.3, trigram match=1",
+    "fts5_trigram_ok": true,
+    "nfkc_ok": true,
+    "nfkc_detail": "NFKC OK",
+    "normalization_cases_passed": "14/14",
+    "icu": "ICU"
+  },
+  "事件清單：連續捲動（每格 300 px）": {
+    "Frames": 300,
+    "AvgMs": 16.280046666666657,
+    "P95Ms": 19.913599999999974,
+    "MaxMs": 45.06099999999992,
+    "Over33": 3,
+    "Fps": 61.42488535045153
+  },
+  "事件清單：拖曳捲軸（每格跳到隨機位置）": {
+    "Frames": 200,
+    "AvgMs": 16.314570499999995,
+    "P95Ms": 17.84999999999991,
+    "MaxMs": 37.4523999999999,
+    "Over33": 3,
+    "Fps": 61.29490200186394
+  },
+  "時間軸：縮放＋平移": {
+    "Frames": 300,
+    "AvgMs": 204.00231633333328,
+    "P95Ms": 489.0717000000004,
+    "MaxMs": 569.1169000000009,
+    "Over33": 298,
+    "Fps": 4.901905125263538
+  },
+  "Layout 畫布：拖曳元素": {
+    "Frames": 300,
+    "AvgMs": 19.30600866666666,
+    "P95Ms": 44.9363000000003,
+    "MaxMs": 139.4504,
+    "Over33": 30,
+    "Fps": 51.797345441296656
+  },
+  "Layout 畫布：縮放＋平移": {
+    "Frames": 300,
+    "AvgMs": 16.836593000000004,
+    "P95Ms": 18.01819999999998,
+    "MaxMs": 44.9376,
+    "Over33": 3,
+    "Fps": 59.3944392431414
+  },
+  "layout_roundtrip": {
+    "changed_differs": true,
+    "restored_equals_original": true,
+    "corrupt_file_falls_back": true,
+    "all_contents_present_after_restore": true
+  }
+}

@@ -188,3 +188,5 @@ foreach ($s in 'main', 'holdout4', 'words', 'words2') {
 - **腳本修正**：問 Y／N 前先請使用者點一下腳本視窗並按 Enter；升級確認畫面一律用滑鼠按。上次 E-7 的按鍵 Y 被升級確認畫面當成「是」。
 - **要帶的檔案**（筆電上已有的 `perf-logs\`、`LlmQuery\`、`llm-query\`、`models\`、`tv-uispike.zip` 不用再帶）：`upgrade\LogTrace-0.21.0-app.zip`、`Measure\`（發佈的量測程式）、`field-retest.ps1`、`執行現場重測.bat`。
 - D 槽要有約 35 GB 可用空間（七天份量測約 25 GB）；不夠時先刪除 `D:\perf\lt` 以外不需要的資料。
+
+**結果（2026-12-02～03）**：`results/field-laptop-retest-2026-12-03.md`。ADR-0031 第 7 點全部通過；E-7、E-8 因確認畫面在前景時按了 Enter 而不採用，改在開發電腦重做並符合（#251 把預設按鈕改成「否」）；正規化、LLM 依使用者決定算通過；時間軸縮放另開 #252。

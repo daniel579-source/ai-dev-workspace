@@ -735,7 +735,7 @@
                                                         </DataTemplate>
                                                     </GridViewColumn.CellTemplate>
                                                 </GridViewColumn>
-                                                <GridViewColumn Header="處置" Width="200">
+                                                <GridViewColumn Header="處置／流程" Width="200">
                                                     <GridViewColumn.CellTemplate>
                                                         <DataTemplate>
                                                             <TextBlock Text="{Binding Action}" TextWrapping="Wrap" />

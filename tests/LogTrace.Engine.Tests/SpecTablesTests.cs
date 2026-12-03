@@ -95,7 +95,8 @@ public sealed class SpecTablesTests
     [Fact]
     public void 沒有電文與欄位的舊格式照常讀取()
     {
-        var t = SpecTables.Parse([File(@"shared\RMm.csv", "RM", Header, "RM,錯誤碼,E01,異常（虛構）,,p.1,v1,已審核,,")]);
+        var t = SpecTables.Parse([File(@"shared\RM
+m.csv", "RM", Header, "RM,錯誤碼,E01,異常（虛構）,,p.1,v1,已審核,,")]);
         var e = Assert.Single(t.Entries);
         Assert.Equal(("", ""), (e.Telegram, e.Field));
         Assert.Single(t.Lookup("E01"));
@@ -143,5 +144,113 @@ public sealed class SpecTablesTests
         Assert.Equal(["T20、T30"], t.Search("正常完成").Select(e => e.Telegram));
         Assert.Empty(t.Lookup("51", ["STV"]));
         Assert.All(t.Entries, e => Assert.Equal(SpecTables.Pending, e.Status)); // Copilot 輸出一律待確認
+    }
+
+    // ---- 作業流程圖的步驟（ADR-0021 第 10 點，#248）：內容全部是虛構的 ----
+
+    const string FlowHeader = "設備種類,類別,流程名稱,代碼或名稱,條件,下一步,意義（原文）,出處,規格書版本,狀態";
+
+    [Fact]
+    public void 流程步驟_分支不是重複_缺流程名稱不使用_不和警報代碼比對_搜尋包含條件與下一步_列出前一步()
+    {
+        var t = SpecTables.Parse(
+        [
+            File(@"plants\範例廠\flow.csv", null, FlowHeader,
+                "STV,流程步驟,虛構入庫流程,讀取條碼,讀取成功,指派儲位,讀取條碼（虛構）,虛構廠規格書 p.10,v1,待確認",
+                "STV,流程步驟,虛構入庫流程,讀取條碼,讀取失敗,退回入庫站,讀取條碼（虛構）,虛構廠規格書 p.10,v1,待確認",    // 分支：不是重複
+                "STV,流程步驟,虛構入庫流程,讀取條碼,讀取成功,指派儲位,讀取條碼（虛構）,虛構廠規格書 p.10,v1,待確認",    // 第 4 行：重複
+                "STV,流程步驟,虛構入庫流程,指派儲位,,E01,指派儲位（虛構）,虛構廠規格書 p.11,v1,已審核",
+                "STV,流程步驟,,搬送,,圖中未標示,搬送（虛構）,虛構廠規格書 p.11,v1,待確認",                              // 第 6 行：沒有流程名稱
+                "STV,錯誤碼,,E01,,,走行異常（虛構）,虛構廠規格書 p.20,v1,已審核"),
+        ]);
+
+        Assert.Equal([(4, "和 plants\\範例廠\\flow.csv 第 2 行重複，沒有使用"), (6, "流程步驟沒有填流程名稱")],
+            t.Issues.Select(i => (i.Line, i.Reason)));
+        Assert.Equal(4, t.Entries.Count);
+        Assert.Equal("E01", Assert.Single(t.Lookup("E01")).Code); // 流程步驟的內容不當作警報代碼
+        Assert.Empty(t.Lookup("指派儲位"));
+        Assert.Equal(2, t.Search("退回入庫站").Count + t.Search("讀取成功").Count); // 下一步、條件都可以搜尋
+        Assert.Equal(2, t.Search("虛構入庫流程 讀取條碼").Count);
+
+        var assign = t.Entries.Single(e => e.Code == "指派儲位");
+        Assert.True(assign.IsFlowStep);
+        Assert.Equal([2], t.Previous(assign).Select(e => e.Line)); // 只有「讀取成功」的分支以這一步為下一步
+        Assert.Empty(t.Previous(t.Entries[0]));
+        Assert.Equal("對照表 1 個檔、4 筆（已審核 2、待確認 2；翻譯 0）；流程 1 個、步驟 3 列；沒有第二次轉寫；2 列有誤，沒有使用", t.Summary);
+    }
+
+    [Fact]
+    public void 兩次轉寫_比較條件與下一步_列出不一致與只在一次中的步驟_已審核的不比較_第二次的錯誤列為注意()
+    {
+        var t = SpecTables.Parse(
+        [
+            File(@"plants\範例廠\flow.csv", null, FlowHeader,
+                "STV,流程步驟,虛構流程,步驟甲,條件 A,步驟乙,甲（虛構）,p.1,v1,待確認",
+                "STV,流程步驟,虛構流程,步驟甲,條件 B,步驟丙,甲（虛構）,p.1,v1,待確認",
+                "STV,流程步驟,虛構流程,步驟乙,,步驟丁,乙（虛構）,p.1,v1,待確認",
+                "STV,流程步驟,虛構流程,步驟丙,,步驟丁,丙（虛構）,p.2,v1,待確認",
+                "STV,流程步驟,虛構流程,步驟丁,,圖中未標示,丁（虛構）,p.2,v1,已審核",
+                "STV,流程步驟,虛構流程,步驟戊,,圖中未標示,戊（虛構）,p.3,v1,待確認"),
+        ],
+        [
+            (@"plants\範例廠\比對\flow.csv", Encoding.UTF8.GetBytes(string.Join("\r\n", FlowHeader,
+                "STV,流程步驟,虛構流程,步驟甲,條件B,步驟丙,甲（虛構）,p.1,v1,待確認",     // 分支順序不同、空白不同：一致
+                "STV,流程步驟,虛構流程,步驟甲,條件 a,步驟乙,甲（虛構）,p.1,v1,待確認",
+                "STV,流程步驟,虛構流程,步驟乙,,步驟丙,乙（虛構）,p.1,v1,待確認",          // 第 4 行：下一步不同
+                "STV,流程步驟,虛構流程,步驟丁,,步驟戊,丁（虛構）,p.2,v1,待確認",          // 第一次已審核：不比較
+                "STV,流程步驟,虛構流程,步驟己,,圖中未標示,己（虛構）,p.3,v1,待確認",      // 第 6 行：只在第二次
+                "STV,流程步驟,虛構流程,步驟庚,,,,p.3,v1,待確認")),                        // 第 7 行：沒有原文
+             @"plants\範例廠\flow.csv"),
+            (@"plants\範例廠\比對\other.csv", Encoding.UTF8.GetBytes(FlowHeader), @"plants\範例廠\other.csv"),
+        ]);
+
+        Assert.Equal(6, t.Entries.Count); // 第二次轉寫不用於查詢
+        Assert.Equal(new SpecTables.CompareCounts(1, 1, 3), t.Compared); // 甲一致；乙不一致；丙、戊只在第一次，己只在第二次
+        var warnings = t.Issues.Where(i => i.Warning).Select(i => $"{i.File} {i.Line} {i.Reason}").ToList();
+        Assert.Contains(@"plants\範例廠\flow.csv 4 兩次轉寫：流程「虛構流程」步驟「步驟乙」的條件或下一步不一致（第二次在 plants\範例廠\比對\flow.csv 第 4 行）", warnings);
+        Assert.Contains(@"plants\範例廠\flow.csv 5 兩次轉寫：流程「虛構流程」步驟「步驟丙」只在第一次中", warnings);
+        Assert.Contains(@"plants\範例廠\比對\flow.csv 6 兩次轉寫：流程「虛構流程」步驟「步驟己」只在第二次中", warnings);
+        Assert.Contains(@"plants\範例廠\比對\flow.csv 7 第二次轉寫：沒有填意義（原文）（不影響查詢）", warnings);
+        Assert.Contains(@"plants\範例廠\比對\other.csv 1 第二次轉寫沒有對應的檔案（plants\範例廠\other.csv），沒有比較", warnings);
+        Assert.DoesNotContain(warnings, w => w.Contains("步驟丁"));
+        Assert.All(t.Issues, i => Assert.True(i.Warning));
+        Assert.EndsWith("；流程 1 個、步驟 6 列；兩次轉寫：一致 1、不一致 1、只在一次中 3；6 處需要注意", t.Summary);
+    }
+
+    [Fact]
+    public void 讀取知識庫資料夾_比對子資料夾是第二次轉寫_不用於查詢()
+    {
+        using var tmp = new TempFolder();
+        var plant = Directory.CreateDirectory(Path.Combine(tmp.Path, "plants", "範例廠")).FullName;
+        Directory.CreateDirectory(Path.Combine(plant, SpecTables.Compare));
+        System.IO.File.WriteAllText(Path.Combine(plant, "flow.csv"),
+            FlowHeader + "\r\nSTV,流程步驟,虛構流程,步驟甲,,步驟乙,甲（虛構）,p.1,v1,待確認", Encoding.UTF8);
+        System.IO.File.WriteAllText(Path.Combine(plant, SpecTables.Compare, "flow.csv"),
+            FlowHeader + "\r\nSTV,流程步驟,虛構流程,步驟甲,,步驟乙,甲（虛構）,p.1,v1,待確認", Encoding.UTF8);
+
+        var t = SpecTables.Load(tmp.Path, "範例廠");
+
+        Assert.Equal([@"plants\範例廠\flow.csv"], t.Files);
+        Assert.Single(t.Entries);
+        Assert.Equal(new SpecTables.CompareCounts(1, 0, 0), t.Compared);
+        Assert.Empty(t.Issues);
+    }
+
+    [Fact]
+    public void 指令包的虛構流程範例輸出_通過檢查_兩次轉寫的範例找出不一致()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !System.IO.File.Exists(Path.Combine(dir.FullName, "LogTrace.slnx"))) dir = dir.Parent;
+        var examples = Path.Combine(dir!.FullName, "tools", "spec-extract", "examples");
+
+        var t = SpecTables.Parse(
+            [("expected-flow.csv", System.IO.File.ReadAllBytes(Path.Combine(examples, "expected-flow.csv")), null)],
+            [(@"比對\expected-flow.csv", System.IO.File.ReadAllBytes(Path.Combine(examples, "second-flow.csv")), "expected-flow.csv")]);
+
+        Assert.DoesNotContain(t.Issues, i => !i.Warning);
+        Assert.All(t.Entries, e => Assert.True(e.IsFlowStep));
+        Assert.All(t.Entries, e => Assert.Equal(SpecTables.Pending, e.Status));
+        Assert.Equal(new SpecTables.CompareCounts(5, 1, 0), t.Compared); // 範例的第二次轉寫把一個分支的下一步讀錯
+        Assert.Contains(t.Issues, i => i.Reason.Contains("步驟「讀取棧板條碼」的條件或下一步不一致"));
     }
 }

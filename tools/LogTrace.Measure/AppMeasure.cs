@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing;
 using FlaUI.Core.Input;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.WindowsAPI;
 
 namespace LogTrace.Measure;
@@ -74,7 +75,22 @@ public sealed class AppMeasure(string appExe, string dataRoot, string logs, Acti
                 "從按鍵到畫面執行緒處理完（含 30 毫秒等待）；不含畫面實際繪出的時間"));
             log($"方向鍵：中位數 {median:N3} 秒、最慢 {max:N3} 秒");
 
-            // 4. 關閉視窗到程式結束
+            // 4. 時間軸拖曳（#252）：實際程式的時間軸沒有縮放與平移，總覽與細部都是點擊或拖曳跳到該時刻
+            var ends = UiHelper.Call(proc.Id, "timeline").Split(' ').Select(ParsePoint).ToArray();
+            foreach (var (name, from, to) in new[] { ("總覽", ends[0], ends[1]), ("細部", ends[2], ends[3]) })
+            {
+                var before = UiHelper.Call(proc.Id, "moment");
+                var drag = Drag(hwnd, from, to, DragSteps);
+                var after = UiHelper.Call(proc.Id, "moment");
+                if (before == after) throw new InvalidOperationException($"時間軸拖曳（{name}）後目前時刻沒有改變：{after}");
+                drag.Sort();
+                double dMedian = drag[drag.Count / 2], p95 = drag[(int)Math.Ceiling(drag.Count * 0.95) - 1], dMax = drag[^1];
+                rows.Add(new($"時間軸拖曳（{name}）每一步（中位數／P95／最慢，{DragSteps} 步）", $"{dMedian:N3}／{p95:N3}／{dMax:N3} 秒", $"最慢 {Targets.TimelineDragStepSeconds} 秒以內", dMax <= Targets.TimelineDragStepSeconds,
+                    $"從滑鼠移動到畫面執行緒處理完（含 {DragWait.TotalMilliseconds:N0} 毫秒等待）；不含畫面實際繪出的時間；{before} → {after}"));
+                log($"時間軸拖曳（{name}）：{before} → {after}；中位數 {dMedian:N3} 秒、P95 {p95:N3} 秒、最慢 {dMax:N3} 秒");
+            }
+
+            // 5. 關閉視窗到程式結束
             var exit = Stopwatch.StartNew();
             Win32.Close(hwnd);
             bool exited = proc.WaitForExit(TimeSpan.FromSeconds(30));
@@ -88,6 +104,37 @@ public sealed class AppMeasure(string appExe, string dataRoot, string logs, Acti
         {
             if (!proc.HasExited) proc.Kill();
         }
+    }
+
+    const int DragSteps = 60;
+    static readonly TimeSpan DragWait = TimeSpan.FromMilliseconds(15);
+
+    /// <summary>按住左鍵從 from 拖到 to，分 steps 步；每一步量從移動滑鼠到畫面執行緒處理完的秒數。</summary>
+    static List<double> Drag(IntPtr hwnd, Point from, Point to, int steps)
+    {
+        Thread.Sleep(TimeSpan.FromSeconds(3));
+        Win32.SetForegroundWindow(hwnd);
+        Mouse.Position = from;
+        Thread.Sleep(300);
+        Mouse.Down(MouseButton.Left);
+        Win32.Ping(hwnd, TimeSpan.FromSeconds(30));
+        var times = new List<double>();
+        try
+        {
+            for (int i = 1; i <= steps; i++)
+            {
+                var clock = Stopwatch.StartNew();
+                Mouse.Position = new Point(from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps); // 直接移動（不是平滑移動）
+                Thread.Sleep(DragWait); // 讓滑鼠移動先進入畫面執行緒，之後的空訊息要等它處理完
+                Win32.Ping(hwnd, TimeSpan.FromSeconds(30));
+                times.Add(clock.Elapsed.TotalSeconds);
+            }
+        }
+        finally
+        {
+            Mouse.Up(MouseButton.Left);
+        }
+        return times;
     }
 
     const long GB = 1024L * 1024 * 1024;

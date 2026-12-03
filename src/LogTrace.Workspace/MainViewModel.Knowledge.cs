@@ -157,7 +157,10 @@ public sealed partial class MainViewModel
         SearchKnowledgeCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>面板列出知識庫與對照表；對照表的列顯示成「[設備種類] 代碼」，原文、翻譯、類別、電文與欄位、狀態、出處與版本。</summary>
+    /// <summary>
+    /// 面板列出知識庫與對照表；對照表的列顯示成「[設備種類] 代碼」，原文、翻譯、類別、電文與欄位、狀態、出處與版本。
+    /// 流程步驟（ADR-0021 第 10 點）另外顯示流程名稱、條件、前一步與下一步；未審核的提醒對照原文頁碼。
+    /// </summary>
     void ShowKnowledge(IEnumerable<KnowledgeEntry> entries, IEnumerable<SpecEntry> specs)
     {
         KnowledgeResults.Clear();
@@ -165,9 +168,20 @@ public sealed partial class MainViewModel
         foreach (var s in specs)
             KnowledgeResults.Add(new KnowledgeEntry(s.Line, $"[{s.Device}] {s.Code}",
                 s.Original + (s.IsTranslated ? $"（翻譯：{s.Chinese}）" : ""),
-                string.Join("；", new[] { s.Category, s.Telegram.Length > 0 ? $"電文 {s.Telegram}" : "", s.Field.Length > 0 ? $"欄位 {s.Field}" : "", s.Status }
+                s.IsFlowStep ? FlowContext(s)
+                : string.Join("；", new[] { s.Category, s.Telegram.Length > 0 ? $"電文 {s.Telegram}" : "", s.Field.Length > 0 ? $"欄位 {s.Field}" : "", s.Status }
                     .Where(x => x.Length > 0)),
                 s.Source + (s.Version.Length == 0 ? "" : $"（規格書 {s.Version}）")));
+    }
+
+    /// <summary>流程步驟的「處置」欄：流程名稱與狀態、條件、前一步（附出處）、下一步。</summary>
+    string FlowContext(SpecEntry s)
+    {
+        var previous = _specs.Previous(s);
+        return $"{s.Category}；流程「{s.FlowName}」；" + (s.IsReviewed ? s.Status : $"{s.Status}（尚未審核，請對照原文頁碼）")
+            + (s.Condition.Length == 0 ? "" : $"\n條件：{s.Condition}")
+            + "\n前一步：" + (previous.Count == 0 ? "沒有其他步驟以這一步為下一步" : string.Join("、", previous.Select(p => $"{p.Code}（{p.Source}）")))
+            + "\n下一步：" + (s.Next.Length == 0 ? "沒有填" : s.Next);
     }
 
     void UpdateKnowledgeStatus() => KnowledgeStatus = (_case, _knowledge, _knowledgePath) switch

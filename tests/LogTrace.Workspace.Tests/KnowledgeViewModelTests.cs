@@ -229,6 +229,36 @@ public sealed class KnowledgeViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task 流程步驟_面板搜尋顯示流程前一步與下一步_未審核提醒對照原文_統計含兩次轉寫_不依警報代碼顯示()
+    {
+        // ADR-0021 第 10 點（#248）：內容全部是虛構的
+        const string header = "設備種類,類別,流程名稱,代碼或名稱,條件,下一步,意義（原文）,出處,規格書版本,狀態";
+        string[] rows =
+        [
+            "STV,流程步驟,虛構入庫流程,讀取條碼,讀取成功,E101,讀取條碼（虛構）,虛構廠規格書 p.10,v1,已審核",
+            "STV,流程步驟,虛構入庫流程,E101,到位,完成,E101 步驟（虛構）,虛構廠規格書 p.11,v1,待確認",
+        ];
+        foreach (var relative in new[] { @"plants\範例廠\flow.csv", @"plants\範例廠\比對\flow.csv" })
+        {
+            var path = Path.Combine(_tmp.Path, "Knowledge", relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, string.Join("\r\n", [header, .. rows]), new System.Text.UTF8Encoding(true));
+        }
+        await OpenCase();
+
+        Assert.Contains("流程 1 個、步驟 2 列；兩次轉寫：一致 1、不一致 0、只在一次中 0", _vm.KnowledgeStatus);
+        Select("警報發生 SSCA01 E101");
+        Assert.DoesNotContain("E101 步驟", _vm.SelectedDetail); // 流程步驟不當作警報代碼
+
+        _vm.KnowledgeQuery = "到位";
+        _vm.SearchKnowledgeCommand.Execute(null);
+        var e = Assert.Single(_vm.KnowledgeResults);
+        Assert.Equal("[STV] E101", e.Code);
+        Assert.Equal("流程步驟；流程「虛構入庫流程」；待確認（尚未審核，請對照原文頁碼）\n條件：到位\n前一步：讀取條碼（虛構廠規格書 p.10）\n下一步：完成", e.Action);
+        Assert.Equal("虛構廠規格書 p.11（規格書 v1）", e.Source);
+    }
+
+    [Fact]
     public async Task 沒有對照表時_狀態列說明_詳細資訊不多出對照表段落()
     {
         await OpenCase();

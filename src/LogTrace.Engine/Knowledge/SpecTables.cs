@@ -7,12 +7,16 @@ namespace LogTrace.Engine.Knowledge;
 /// 對照表的一列（ADR-0021 第 4 點，候選格式）。File、Line 為來源檔名與行號。
 /// Telegram、Field：代碼所屬的電文與欄位（2026-11-18 補充，選填）；有填時是電文欄位的值，不是警報代碼。
 /// FlowName、Condition、Next：類別為「流程步驟」時的流程名稱、條件與下一步（2026-12-03 補充，#248）；Code 為步驟。
+/// Send、Items：箭頭上發送給上位（EWM）的電文與資料項目；LogKeyword：LOG 中的寫法與電文名稱不同時由工程師填（2026-12-04 補充，#254）。
 /// </summary>
 public sealed record SpecEntry(
     string File, int Line, string Device, string Category, string Code, string Original, string Chinese,
     string Source, string Version, string Status, string Reviewer, string ReviewedAt, string Telegram = "", string Field = "",
-    string FlowName = "", string Condition = "", string Next = "")
+    string FlowName = "", string Condition = "", string Next = "", string Send = "", string Items = "", string LogKeyword = "")
 {
+    /// <summary>「在 LOG 中搜尋」用的關鍵字：有填 LOG 關鍵字時用它，否則用發送電文；都沒有時為空字串（#254）。</summary>
+    public string LogSearchTerm => LogKeyword.Length > 0 ? LogKeyword : Send;
+
     public bool IsReviewed => Status == SpecTables.Reviewed;
 
     /// <summary>有中文翻譯（原文為日文時由 Copilot 翻譯，顯示時標示「翻譯」）。</summary>
@@ -48,7 +52,8 @@ public sealed class SpecTables
     const string DeviceHeader = "設備種類", CategoryHeader = "類別", CodeHeader = "代碼或名稱", OriginalHeader = "意義（原文）",
         ChineseHeader = "意義（中文）", SourceHeader = "出處", VersionHeader = "規格書版本", StatusHeader = "狀態",
         ReviewerHeader = "審核者", ReviewedAtHeader = "審核日期", TelegramHeader = "電文", FieldHeader = "欄位",
-        FlowNameHeader = "流程名稱", ConditionHeader = "條件", NextHeader = "下一步";
+        FlowNameHeader = "流程名稱", ConditionHeader = "條件", NextHeader = "下一步",
+        SendHeader = "發送電文", ItemsHeader = "資料項目", LogKeywordHeader = "LOG關鍵字"; // 標題不計空白（「LOG 關鍵字」）
 
     readonly List<(SpecEntry Entry, string Code, string Text)> _normalized;
 
@@ -59,7 +64,7 @@ public sealed class SpecTables
         Files = files;
         Compared = compared;
         _normalized = entries.Select(e => (e, Key(e.Code),
-            TextNormalizer.Normalize(string.Join("\n", e.Device, e.Category, e.Telegram, e.Field, e.FlowName, e.Code, e.Condition, e.Next,
+            TextNormalizer.Normalize(string.Join("\n", e.Device, e.Category, e.Telegram, e.Field, e.FlowName, e.Code, e.Condition, e.Next, e.Send, e.Items, e.LogKeyword,
                 e.Original, e.Chinese, e.Source)))).ToList();
     }
 
@@ -68,7 +73,7 @@ public sealed class SpecTables
     /// <summary>兩次轉寫的比較結果（步驟數）；沒有第二次轉寫的檔案時為 null。</summary>
     public CompareCounts? Compared { get; }
 
-    /// <summary>兩次轉寫比較的步驟數：一致、不一致（條件或下一步不同）、只在其中一次中。已審核的步驟不比較。</summary>
+    /// <summary>兩次轉寫比較的步驟數：一致、不一致（條件、下一步、發送電文或資料項目不同）、只在其中一次中。已審核的步驟不比較。</summary>
     public sealed record CompareCounts(int Same, int Different, int OnlyOnce);
 
     public static bool IsFlowCategory(string category) => TextNormalizer.Normalize(category.Trim()) == FlowStep;
@@ -191,7 +196,7 @@ public sealed class SpecTables
     }
 
     /// <summary>
-    /// 依「流程名稱＋步驟」比較兩次轉寫的條件與下一步（同一步驟有分支時比較整組），每個步驟一筆結果。
+    /// 依「流程名稱＋步驟」比較兩次轉寫的條件、下一步、發送電文與資料項目（同一步驟有分支時比較整組），每個步驟一筆結果。
     /// 第一次的步驟全部已審核時不比較。
     /// </summary>
     static CompareCounts CompareTranscriptions(List<SpecEntry> first, List<SpecEntry> second,
@@ -210,6 +215,8 @@ public sealed class SpecTables
             var a = Steps(first.Where(e => string.Equals(e.File, firstName, StringComparison.OrdinalIgnoreCase)));
             var b = Steps(second.Where(e => e.File == name));
             static string Label(SpecEntry e) => $"流程「{e.FlowName}」步驟「{e.Code}」";
+            // 一個箭頭：條件、下一步、發送電文、資料項目（LOG 關鍵字由工程師填，不比較）
+            static (string, string, string, string) Arrow(SpecEntry e) => (CompareKey(e.Condition), CompareKey(e.Next), CompareKey(e.Send), CompareKey(e.Items));
             foreach (var group in a)
             {
                 if (group.All(e => e.IsReviewed)) continue;
@@ -221,13 +228,13 @@ public sealed class SpecTables
                     issues.Add(new(first0.File, first0.Line, $"兩次轉寫：{Label(first0)}只在第一次中", Warning: true));
                     continue;
                 }
-                var x = group.Select(e => (CompareKey(e.Condition), CompareKey(e.Next))).ToHashSet();
-                var y = other.Select(e => (CompareKey(e.Condition), CompareKey(e.Next))).ToHashSet();
+                var x = group.Select(Arrow).ToHashSet();
+                var y = other.Select(Arrow).ToHashSet();
                 if (x.SetEquals(y)) same++;
                 else
                 {
                     different++;
-                    issues.Add(new(first0.File, first0.Line, $"兩次轉寫：{Label(first0)}的條件或下一步不一致（第二次在 {name} 第 {other[0].Line} 行）", Warning: true));
+                    issues.Add(new(first0.File, first0.Line, $"兩次轉寫：{Label(first0)}的條件、下一步或發送資料不一致（第二次在 {name} 第 {other[0].Line} 行）", Warning: true));
                 }
             }
             foreach (var group in b)
@@ -268,7 +275,8 @@ public sealed class SpecTables
             int device = Column(DeviceHeader), category = Column(CategoryHeader), code = Column(CodeHeader), original = Column(OriginalHeader),
                 chinese = Column(ChineseHeader), source = Column(SourceHeader), version = Column(VersionHeader), status = Column(StatusHeader),
                 reviewer = Column(ReviewerHeader), reviewedAt = Column(ReviewedAtHeader), telegram = Column(TelegramHeader), field = Column(FieldHeader),
-                flowName = Column(FlowNameHeader), condition = Column(ConditionHeader), next = Column(NextHeader);
+                flowName = Column(FlowNameHeader), condition = Column(ConditionHeader), next = Column(NextHeader),
+                send = Column(SendHeader), items = Column(ItemsHeader), logKeyword = Column(LogKeywordHeader);
             foreach (var (line, fields) in records.Skip(1))
             {
                 if (fields.All(string.IsNullOrWhiteSpace)) continue;
@@ -276,7 +284,8 @@ public sealed class SpecTables
                 var dev = Get(device).ToUpperInvariant();
                 if (dev.Length == 0 && folderDevice is not null) dev = folderDevice;
                 var e = new SpecEntry(name, line, dev, Get(category), Get(code), Get(original), Get(chinese), Get(source), Get(version),
-                    Get(status), Get(reviewer), Get(reviewedAt), Get(telegram), Get(field), Get(flowName), Get(condition), Get(next));
+                    Get(status), Get(reviewer), Get(reviewedAt), Get(telegram), Get(field), Get(flowName), Get(condition), Get(next),
+                    Get(send), Get(items), Get(logKeyword));
                 string? problem =
                     e.Code.Length == 0 ? "沒有填代碼或名稱"
                     : e.Original.Length == 0 ? "沒有填意義（原文）"
@@ -316,6 +325,6 @@ public sealed class SpecTables
         return (entries, issues, names);
     }
 
-    /// <summary>標題的寫法：去掉前後空白，半形括號視為全形（「意義(原文)」＝「意義（原文）」）。</summary>
-    static string HeaderName(string h) => h.Trim().Replace('(', '（').Replace(')', '）');
+    /// <summary>標題的寫法：不計空白，半形括號視為全形（「意義(原文)」＝「意義（原文）」、「LOG 關鍵字」＝「LOG關鍵字」）。</summary>
+    static string HeaderName(string h) => string.Concat(h.Where(c => !char.IsWhiteSpace(c))).Replace('(', '（').Replace(')', '）');
 }

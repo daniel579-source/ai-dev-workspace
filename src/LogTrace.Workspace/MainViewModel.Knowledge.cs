@@ -33,6 +33,14 @@ public sealed partial class MainViewModel
     /// <summary>知識庫面板列出的項目：沒有關鍵字時為全部。</summary>
     public ObservableCollection<KnowledgeEntry> KnowledgeResults { get; } = [];
 
+    /// <summary>結果表格中選取的列（「在 LOG 中搜尋」用，#254）。</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SearchSendInLogCommand))]
+    public partial KnowledgeEntry? SelectedKnowledgeResult { get; set; }
+
+    /// <summary>結果表格的列對應到的對照表列（流程步驟才需要）。</summary>
+    readonly Dictionary<KnowledgeEntry, SpecEntry> _resultSpecs = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>格式有誤、沒有使用的列：「第 N 行：原因」。</summary>
     public ObservableCollection<string> KnowledgeIssues { get; } = [];
 
@@ -164,14 +172,35 @@ public sealed partial class MainViewModel
     void ShowKnowledge(IEnumerable<KnowledgeEntry> entries, IEnumerable<SpecEntry> specs)
     {
         KnowledgeResults.Clear();
+        _resultSpecs.Clear();
         foreach (var e in entries) KnowledgeResults.Add(e);
         foreach (var s in specs)
-            KnowledgeResults.Add(new KnowledgeEntry(s.Line, $"[{s.Device}] {s.Code}",
+        {
+            var row = new KnowledgeEntry(s.Line, $"[{s.Device}] {s.Code}",
                 s.Original + (s.IsTranslated ? $"（翻譯：{s.Chinese}）" : ""),
                 s.IsFlowStep ? FlowContext(s)
                 : string.Join("；", new[] { s.Category, s.Telegram.Length > 0 ? $"電文 {s.Telegram}" : "", s.Field.Length > 0 ? $"欄位 {s.Field}" : "", s.Status }
                     .Where(x => x.Length > 0)),
-                s.Source + (s.Version.Length == 0 ? "" : $"（規格書 {s.Version}）")));
+                s.Source + (s.Version.Length == 0 ? "" : $"（規格書 {s.Version}）"));
+            if (s.IsFlowStep) _resultSpecs[row] = s;
+            KnowledgeResults.Add(row);
+        }
+    }
+
+    bool CanSearchSendInLog() => _case is not null && SelectedKnowledgeResult is { } r && _resultSpecs.TryGetValue(r, out var s) && s.LogSearchTerm.Length > 0;
+
+    /// <summary>
+    /// 在 LOG 中搜尋選取的流程步驟送給上位的電文（ADR-0021 第 10 點 2026-12-04 補充，#254）：以 LOG 關鍵字（有填時）或電文名稱
+    /// 放進「全部包含」，清空另外兩個關鍵字框、關掉正規表示式；時間、模組等其他篩選保留（Jev 1.00）。結果在事件清單，由工程師確認。
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSearchSendInLog))]
+    async Task SearchSendInLog()
+    {
+        if (SelectedKnowledgeResult is not { } r || !_resultSpecs.TryGetValue(r, out var s) || s.LogSearchTerm.Length == 0) return;
+        (SearchAllOf, SearchAnyOf, SearchNoneOf, SearchRegex) = (s.LogSearchTerm, "", "", false);
+        await SearchCommand.ExecuteAsync(null);
+        KnowledgeStatus = $"已在 LOG 中搜尋「{s.LogSearchTerm}」（{(s.LogKeyword.Length > 0 ? "LOG 關鍵字" : "發送電文")}）；結果在事件清單，搜尋面板的其他篩選照舊套用。"
+            + $"\n{SearchStatus}";
     }
 
     /// <summary>流程步驟的「處置」欄：流程名稱與狀態、條件、前一步（附出處）、下一步。</summary>
@@ -181,7 +210,9 @@ public sealed partial class MainViewModel
         return $"{s.Category}；流程「{s.FlowName}」；" + (s.IsReviewed ? s.Status : $"{s.Status}（尚未審核，請對照原文頁碼）")
             + (s.Condition.Length == 0 ? "" : $"\n條件：{s.Condition}")
             + "\n前一步：" + (previous.Count == 0 ? "沒有其他步驟以這一步為下一步" : string.Join("、", previous.Select(p => $"{p.Code}（{p.Source}）")))
-            + "\n下一步：" + (s.Next.Length == 0 ? "沒有填" : s.Next);
+            + "\n下一步：" + (s.Next.Length == 0 ? "沒有填" : s.Next)
+            + (s.Send.Length == 0 ? "" : $"\n發送：{s.Send}" + (s.Items.Length == 0 ? "" : $"（{s.Items}）"))
+            + (s.LogKeyword.Length == 0 ? "" : $"\nLOG 關鍵字：{s.LogKeyword}");
     }
 
     void UpdateKnowledgeStatus() => KnowledgeStatus = (_case, _knowledge, _knowledgePath) switch

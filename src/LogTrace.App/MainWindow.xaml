@@ -660,6 +660,10 @@
                                 <TabItem Header="查詢" AutomationProperties.AutomationId="KnowledgeSearchTab">
                                 <DockPanel>
                                     <DockPanel DockPanel.Dock="Top" Margin="4,2">
+                                        <!-- #254：選取的流程步驟有發送電文時，以 LOG 關鍵字或電文名稱在 LOG 中搜尋 -->
+                                        <Button DockPanel.Dock="Right" Content="在 LOG 中搜尋" Padding="6,0" Margin="4,0,0,0" Command="{Binding SearchSendInLogCommand}"
+                                                AutomationProperties.AutomationId="SearchSendInLog"
+                                                ToolTip="選取有「發送」的流程步驟後，以 LOG 關鍵字（有填時）或電文名稱搜尋 LOG；時間、模組等其他篩選照舊套用，結果在事件清單" />
                                         <Button DockPanel.Dock="Right" Content="重新載入" Padding="6,0" Margin="4,0,0,0" Command="{Binding ReloadKnowledgeCommand}"
                                                 AutomationProperties.AutomationId="ReloadKnowledge" ToolTip="修改知識庫檔後重新讀取" />
                                         <Button DockPanel.Dock="Right" Content="搜尋" Padding="6,0" Margin="4,0,0,0" Command="{Binding SearchKnowledgeCommand}"
@@ -724,7 +728,7 @@
                                             </ListView.View>
                                         </ListView>
                                     </DockPanel>
-                                    <ListView ItemsSource="{Binding KnowledgeResults}" BorderThickness="0" AutomationProperties.AutomationId="KnowledgeResults">
+                                    <ListView ItemsSource="{Binding KnowledgeResults}" SelectedItem="{Binding SelectedKnowledgeResult}" BorderThickness="0" AutomationProperties.AutomationId="KnowledgeResults">
                                         <ListView.View>
                                             <GridView>
                                                 <GridViewColumn Header="代碼" DisplayMemberBinding="{Binding Code}" Width="70" />

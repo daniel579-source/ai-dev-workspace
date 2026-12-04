@@ -259,6 +259,40 @@ public sealed class KnowledgeViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task 流程步驟的發送電文_面板顯示_在LOG中搜尋以LOG關鍵字或電文名稱放進全部包含_其他篩選保留()
+    {
+        // ADR-0021 第 10 點 2026-12-04 補充（#254）：內容全部是虛構的
+        const string header = "設備種類,類別,流程名稱,代碼或名稱,條件,下一步,發送電文,資料項目,意義（原文）,出處,規格書版本,狀態,LOG 關鍵字";
+        var path = Path.Combine(_tmp.Path, "Knowledge", @"plants\範例廠\flow.csv");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, string.Join("\r\n", header,
+            "STV,流程步驟,虛構回報流程,入庫完成,完成,更新庫存,虛構入庫完成回報,棧板號、儲位,入庫完成（虛構）,虛構廠規格書 p.20,v1,待確認,SSCA01",
+            "STV,流程步驟,虛構回報流程,更新庫存,,圖中未標示,,,更新庫存（虛構）,虛構廠規格書 p.20,v1,待確認,"), new System.Text.UTF8Encoding(true));
+        await OpenCase();
+        _vm.SearchCaseSensitive = true;
+
+        _vm.KnowledgeQuery = "虛構回報流程";
+        _vm.SearchKnowledgeCommand.Execute(null);
+        Assert.Equal(2, _vm.KnowledgeResults.Count);
+        var send = _vm.KnowledgeResults[0];
+        Assert.EndsWith("\n下一步：更新庫存\n發送：虛構入庫完成回報（棧板號、儲位）\nLOG 關鍵字：SSCA01", send.Action);
+
+        Assert.False(_vm.SearchSendInLogCommand.CanExecute(null)); // 沒有選取
+        _vm.SelectedKnowledgeResult = _vm.KnowledgeResults[1];
+        Assert.False(_vm.SearchSendInLogCommand.CanExecute(null)); // 沒有發送電文
+        _vm.SelectedKnowledgeResult = send;
+        Assert.True(_vm.SearchSendInLogCommand.CanExecute(null));
+        _vm.SearchAnyOf = "其他";
+        _vm.SearchRegex = true;
+
+        await _vm.SearchSendInLogCommand.ExecuteAsync(null);
+
+        Assert.Equal(("SSCA01", "", "", false, true), (_vm.SearchAllOf, _vm.SearchAnyOf, _vm.SearchNoneOf, _vm.SearchRegex, _vm.SearchCaseSensitive));
+        Assert.StartsWith("已在 LOG 中搜尋「SSCA01」（LOG 關鍵字）；結果在事件清單", _vm.KnowledgeStatus);
+        Assert.Contains("符合", _vm.SearchStatus);
+    }
+
+    [Fact]
     public async Task 沒有對照表時_狀態列說明_詳細資訊不多出對照表段落()
     {
         await OpenCase();

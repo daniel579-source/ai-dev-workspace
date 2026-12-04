@@ -207,7 +207,7 @@ m.csv", "RM", Header, "RM,錯誤碼,E01,異常（虛構）,,p.1,v1,已審核,,")
         Assert.Equal(6, t.Entries.Count); // 第二次轉寫不用於查詢
         Assert.Equal(new SpecTables.CompareCounts(1, 1, 3), t.Compared); // 甲一致；乙不一致；丙、戊只在第一次，己只在第二次
         var warnings = t.Issues.Where(i => i.Warning).Select(i => $"{i.File} {i.Line} {i.Reason}").ToList();
-        Assert.Contains(@"plants\範例廠\flow.csv 4 兩次轉寫：流程「虛構流程」步驟「步驟乙」的條件或下一步不一致（第二次在 plants\範例廠\比對\flow.csv 第 4 行）", warnings);
+        Assert.Contains(@"plants\範例廠\flow.csv 4 兩次轉寫：流程「虛構流程」步驟「步驟乙」的條件、下一步或發送資料不一致（第二次在 plants\範例廠\比對\flow.csv 第 4 行）", warnings);
         Assert.Contains(@"plants\範例廠\flow.csv 5 兩次轉寫：流程「虛構流程」步驟「步驟丙」只在第一次中", warnings);
         Assert.Contains(@"plants\範例廠\比對\flow.csv 6 兩次轉寫：流程「虛構流程」步驟「步驟己」只在第二次中", warnings);
         Assert.Contains(@"plants\範例廠\比對\flow.csv 7 第二次轉寫：沒有填意義（原文）（不影響查詢）", warnings);
@@ -251,6 +251,40 @@ m.csv", "RM", Header, "RM,錯誤碼,E01,異常（虛構）,,p.1,v1,已審核,,")
         Assert.All(t.Entries, e => Assert.True(e.IsFlowStep));
         Assert.All(t.Entries, e => Assert.Equal(SpecTables.Pending, e.Status));
         Assert.Equal(new SpecTables.CompareCounts(5, 1, 0), t.Compared); // 範例的第二次轉寫把一個分支的下一步讀錯
-        Assert.Contains(t.Issues, i => i.Reason.Contains("步驟「讀取棧板條碼」的條件或下一步不一致"));
+        Assert.Contains(t.Issues, i => i.Reason.Contains("步驟「讀取棧板條碼」的條件、下一步或發送資料不一致"));
+        var send = Assert.Single(t.Entries, e => e.Send.Length > 0); // 範例中箭頭上寫著送給上位的電文（#254）
+        Assert.Equal(("RM 入庫", "完成回報", "入庫完成回報", "棧板號、儲位"), (send.Code, send.Condition, send.Send, send.Items));
+    }
+
+    [Fact]
+    public void 流程步驟的發送電文與資料項目_LOG關鍵字由工程師填_搜尋包含_兩次轉寫比較發送資料()
+    {
+        // ADR-0021 第 10 點 2026-12-04 補充（#254）：內容全部是虛構的；標題「LOG 關鍵字」不計空白
+        const string header = "設備種類,類別,流程名稱,代碼或名稱,條件,下一步,發送電文,資料項目,意義（原文）,出處,規格書版本,狀態,LOG 關鍵字";
+        var t = SpecTables.Parse(
+        [
+            File(@"plants\範例廠\flow.csv", null, header,
+                "STV,流程步驟,虛構流程,步驟甲,完成,步驟乙,虛構完成回報,棧板號、儲位,甲（虛構）,p.1,v1,待確認,",
+                "STV,流程步驟,虛構流程,步驟乙,,步驟丙,虛構狀態回報,設備號,乙（虛構）,p.1,v1,待確認,STATUS_RPT",
+                "STV,流程步驟,虛構流程,步驟丙,,圖中未標示,,,丙（虛構）,p.2,v1,待確認,"),
+        ],
+        [
+            (@"plants\範例廠\比對\flow.csv", Encoding.UTF8.GetBytes(string.Join("\r\n", header,
+                "STV,流程步驟,虛構流程,步驟甲,完成,步驟乙,虛構完成回報,棧板號,甲（虛構）,p.1,v1,待確認,",   // 資料項目少一個
+                "STV,流程步驟,虛構流程,步驟乙,,步驟丙,虛構狀態回報,設備號,乙（虛構）,p.1,v1,待確認,OTHER", // LOG 關鍵字不比較
+                "STV,流程步驟,虛構流程,步驟丙,,圖中未標示,,,丙（虛構）,p.2,v1,待確認,")),
+             @"plants\範例廠\flow.csv"),
+        ]);
+
+        Assert.DoesNotContain(t.Issues, i => !i.Warning);
+        var a = t.Entries[0];
+        Assert.Equal(("虛構完成回報", "棧板號、儲位", "", "虛構完成回報"), (a.Send, a.Items, a.LogKeyword, a.LogSearchTerm));
+        var b = t.Entries[1];
+        Assert.Equal(("STATUS_RPT", "STATUS_RPT"), (b.LogKeyword, b.LogSearchTerm)); // 有填 LOG 關鍵字時用它
+        Assert.Equal("", t.Entries[2].LogSearchTerm);
+        Assert.Equal([a], t.Search("完成回報"));
+        Assert.Equal([b], t.Search("status_rpt"));
+        Assert.Equal(new SpecTables.CompareCounts(2, 1, 0), t.Compared);
+        Assert.Contains(t.Issues, i => i.Line == 2 && i.Reason.Contains("步驟「步驟甲」的條件、下一步或發送資料不一致"));
     }
 }

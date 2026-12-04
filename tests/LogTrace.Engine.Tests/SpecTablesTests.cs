@@ -250,10 +250,16 @@ m.csv", "RM", Header, "RM,錯誤碼,E01,異常（虛構）,,p.1,v1,已審核,,")
         Assert.DoesNotContain(t.Issues, i => !i.Warning);
         Assert.All(t.Entries, e => Assert.True(e.IsFlowStep));
         Assert.All(t.Entries, e => Assert.Equal(SpecTables.Pending, e.Status));
-        Assert.Equal(new SpecTables.CompareCounts(5, 1, 0), t.Compared); // 範例的第二次轉寫把一個分支的下一步讀錯
+        // 兩張圖彙整成一份（#257）；第二次轉寫把一個分支的下一步讀錯，且沒有回答待確認問題（條件和電文沒有分開）
+        Assert.Equal(2, t.Entries.Select(e => e.FlowName).Distinct().Count());
+        Assert.Equal(10, t.Entries.Count);
+        Assert.DoesNotContain(t.Entries, e => e.Original.Contains("請確認")); // 第一次轉寫的問題已在對話中確認
+        Assert.Equal(new SpecTables.CompareCounts(7, 2, 0), t.Compared);
         Assert.Contains(t.Issues, i => i.Reason.Contains("步驟「讀取棧板條碼」的條件、下一步或發送資料不一致"));
-        var send = Assert.Single(t.Entries, e => e.Send.Length > 0); // 範例中箭頭上寫著送給上位的電文（#254）
-        Assert.Equal(("RM 入庫", "完成回報", "入庫完成回報", "棧板號、儲位"), (send.Code, send.Condition, send.Send, send.Items));
+        Assert.Contains(t.Issues, i => i.Reason.Contains("流程「虛構出庫作業」步驟「RM 出庫」的條件、下一步或發送資料不一致"));
+        var send = t.Entries.Where(e => e.Send.Length > 0).ToList(); // 範例中箭頭上寫著送給上位的電文（#254）
+        Assert.Equal([("RM 入庫", "完成回報", "入庫完成回報", "棧板號、儲位"), ("RM 出庫", "出庫完成", "出庫完成回報", "棧板號、出庫站")],
+            send.Select(e => (e.Code, e.Condition, e.Send, e.Items)));
     }
 
     [Fact]

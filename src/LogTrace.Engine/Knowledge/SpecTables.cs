@@ -49,6 +49,12 @@ public sealed class SpecTables
     public const string Compare = "比對";
     public static IReadOnlyList<string> Devices { get; } = ["RM", "STV", "AGC"];
 
+    /// <summary>
+    /// 各廠補充的設備種類（#261）：各廠專屬規格書可能描述 RM／STV／AGC 以外的設備或系統，名稱只能用英數字與「-」「_」（存成大寫）。
+    /// 這些列只供面板搜尋，不依警報代碼查表（事件目前只對應得到 RM 與 STV）。
+    /// </summary>
+    static bool IsPlantDeviceName(string device) => device.Length > 0 && device.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
     const string DeviceHeader = "設備種類", CategoryHeader = "類別", CodeHeader = "代碼或名稱", OriginalHeader = "意義（原文）",
         ChineseHeader = "意義（中文）", SourceHeader = "出處", VersionHeader = "規格書版本", StatusHeader = "狀態",
         ReviewerHeader = "審核者", ReviewedAtHeader = "審核日期", TelegramHeader = "電文", FieldHeader = "欄位",
@@ -124,7 +130,8 @@ public sealed class SpecTables
     {
         var key = Key(code);
         if (key.Length == 0) return [];
-        return _normalized.Where(n => n.Code == key && !n.Entry.IsFieldValue && !n.Entry.IsFlowStep && (devices is not { Count: > 0 } || devices.Contains(n.Entry.Device)))
+        return _normalized.Where(n => n.Code == key && !n.Entry.IsFieldValue && !n.Entry.IsFlowStep && Devices.Contains(n.Entry.Device)
+                && (devices is not { Count: > 0 } || devices.Contains(n.Entry.Device)))
             .Select(n => n.Entry).ToList();
     }
 
@@ -174,7 +181,8 @@ public sealed class SpecTables
     }
 
     /// <summary>
-    /// 解析多個對照表檔。folderDevice：共用資料夾的設備種類（該檔的「設備種類」可以空白，填了要相同）；各廠補充為 null（必須填）。
+    /// 解析多個對照表檔。folderDevice：共用資料夾的設備種類（該檔的「設備種類」可以空白，填了要相同）；
+    /// 各廠補充為 null（必須填，可以是 RM／STV／AGC 以外的英數名稱，#261）。
     /// 編碼同知識庫：UTF-8（可有 BOM），不是有效的 UTF-8 時改用 Big5。
     /// </summary>
     public static SpecTables Parse(IEnumerable<(string Name, byte[] Bytes, string? FolderDevice)> files) => Parse(files, []);
@@ -290,8 +298,10 @@ public sealed class SpecTables
                     e.Code.Length == 0 ? "沒有填代碼或名稱"
                     : e.Original.Length == 0 ? "沒有填意義（原文）"
                     : e.Source.Length == 0 ? "沒有填出處"
-                    : !Devices.Contains(e.Device) ? $"設備種類「{e.Device}」不是 RM、STV 或 AGC"
+                    : folderDevice is not null && !Devices.Contains(e.Device) ? $"設備種類「{e.Device}」不是 RM、STV 或 AGC"
                     : folderDevice is not null && e.Device != folderDevice ? $"設備種類「{e.Device}」和資料夾「{folderDevice}」不同"
+                    : folderDevice is null && e.Device.Length == 0 ? "沒有填設備種類"
+                    : folderDevice is null && !IsPlantDeviceName(e.Device) ? $"設備種類「{e.Device}」只能用英數字（與「-」「_」）"
                     : e.Status is not (Reviewed or Pending) ? $"狀態「{e.Status}」必須是「{Reviewed}」或「{Pending}」"
                     : e.IsFlowStep && e.FlowName.Length == 0 ? $"{FlowStep}沒有填流程名稱"
                     : null;

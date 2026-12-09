@@ -96,5 +96,23 @@ public sealed class MainViewModelTests : IDisposable
         _ui.ArchiveResult = @"D:\虛構\logs.7z";
         _vm.BrowseImportArchiveCommand.Execute(null);
         Assert.Equal(@"D:\虛構\logs.7z", _vm.ImportSource);
+        Assert.Contains("請先建立或開啟案件", _vm.Status); // 沒有案件時只填入並提示（#270）
+        Assert.Empty(_vm.Events);
+    }
+
+    [Fact]
+    public async Task 已開啟案件時_選好資料夾後直接匯入_取消時不匯入()
+    {
+        _vm.NewCaseName = "案件一";
+        _vm.CreateCaseCommand.Execute(null);
+
+        await _vm.BrowseImportFolderCommand.ExecuteAsync(null); // 取消
+        Assert.Empty(_vm.Events);
+
+        _ui.FolderResult = TempFolder.Fixture("one-day-plc");
+        await _vm.BrowseImportFolderCommand.ExecuteAsync(null);
+        Assert.Equal(TempFolder.Fixture("one-day-plc"), _vm.ImportSource);
+        Assert.NotEmpty(_vm.Events); // 不需要再按「匯入」（#270）
+        Assert.False(_vm.IsBusy);
     }
 }

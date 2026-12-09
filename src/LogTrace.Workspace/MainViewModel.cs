@@ -866,15 +866,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _settings.EditorFloorView, view => SaveSettings(_settings with { EditorFloorView = view })));
 
     [RelayCommand]
-    void BrowseImportFolder()
+    async Task BrowseImportFolderAsync()
     {
-        if (_ui.PickFolder("選擇要匯入的 LOG 資料夾") is { } folder) ImportSource = folder;
+        if (_ui.PickFolder("選擇要匯入的 LOG 資料夾") is { } folder) await ImportPickedAsync(folder);
     }
 
     [RelayCommand]
-    void BrowseImportArchive()
+    async Task BrowseImportArchiveAsync()
     {
-        if (_ui.PickArchive("選擇要匯入的 LOG 壓縮檔（7z 或 zip）") is { } file) ImportSource = file;
+        if (_ui.PickArchive("選擇要匯入的 LOG 壓縮檔（7z 或 zip）") is { } file) await ImportPickedAsync(file);
+    }
+
+    /// <summary>
+    /// 瀏覽選好匯入來源後直接匯入，不需要再按「匯入」（#270）。不能匯入時只填入路徑並提示；
+    /// 「匯入」按鈕保留給直接輸入或貼上的路徑、重新匯入同一個來源。
+    /// </summary>
+    async Task ImportPickedAsync(string source)
+    {
+        ImportSource = source;
+        if (ImportCommand.CanExecute(null)) await ImportCommand.ExecuteAsync(null);
+        else Status = CurrentCaseFolder is null
+            ? "已選好匯入來源；請先建立或開啟案件，再按「匯入」。"
+            : "已選好匯入來源；目前的工作完成後請按「匯入」。";
     }
 
     public void Dispose()

@@ -24,7 +24,7 @@ public sealed class LayoutEditorSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(main);
             var cf = main.ConditionFactory;
             var desktop = automation.GetDesktop();
@@ -112,7 +112,7 @@ public sealed class LayoutEditorSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(main);
             var cf = main.ConditionFactory;
             var desktop = automation.GetDesktop();
@@ -164,7 +164,7 @@ public sealed class LayoutEditorSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(main);
             var cf = main.ConditionFactory;
             var desktop = automation.GetDesktop();
@@ -213,7 +213,7 @@ public sealed class LayoutEditorSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(main);
             var cf = main.ConditionFactory;
             var desktop = automation.GetDesktop();
@@ -261,7 +261,7 @@ public sealed class LayoutEditorSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(main);
             var cf = main.ConditionFactory;
             var desktop = automation.GetDesktop();
@@ -311,7 +311,7 @@ public sealed class LayoutEditorSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(main);
             var cf = main.ConditionFactory;
             var desktop = automation.GetDesktop();
@@ -362,7 +362,7 @@ public sealed class LayoutEditorSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(main);
             var cf = main.ConditionFactory;
             var desktop = automation.GetDesktop();
@@ -414,7 +414,7 @@ public sealed class LayoutEditorSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(main);
             var cf = main.ConditionFactory;
             var desktop = automation.GetDesktop();

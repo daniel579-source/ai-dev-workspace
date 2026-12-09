@@ -45,7 +45,7 @@ public sealed class DockLayoutSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30))!;
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30))!;
             var cf = main.ConditionFactory;
             // 選單展開後的項目可能在桌面底下的另一個視窗
             AutomationElement In(string id) =>

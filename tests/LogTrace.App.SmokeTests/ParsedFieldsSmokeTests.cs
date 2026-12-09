@@ -31,7 +31,7 @@ public sealed class ParsedFieldsSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30))!;
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30))!;
             var cf = main.ConditionFactory;
             AutomationElement In(AutomationElement root, string id) =>
                 Retry.WhileNull(() => root.FindFirstDescendant(cf.ByAutomationId(id)), TimeSpan.FromSeconds(10)).Result!;

@@ -36,7 +36,7 @@ public sealed class LargeDataSmokeTests(ITestOutputHelper output) : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30))!;
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30))!;
             var cf = main.ConditionFactory;
             AutomationElement In(string id) =>
                 Retry.WhileNull(() => main.FindFirstDescendant(cf.ByAutomationId(id)), TimeSpan.FromSeconds(10)).Result
@@ -114,7 +114,7 @@ public sealed class LargeDataSmokeTests(ITestOutputHelper output) : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30))!;
+            var main = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30))!;
             var cf = main.ConditionFactory;
             AutomationElement In(string id) =>
                 Retry.WhileNull(() => main.FindFirstDescendant(cf.ByAutomationId(id)), TimeSpan.FromSeconds(10)).Result

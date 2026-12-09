@@ -66,7 +66,7 @@ public sealed class ImportSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var window = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(window);
             var cf = window.ConditionFactory;
             AutomationElement Find(string id) =>
@@ -101,7 +101,7 @@ public sealed class ImportSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var window = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(window);
             var cf = window.ConditionFactory;
             AutomationElement Find(string id) =>
@@ -149,7 +149,7 @@ public sealed class ImportSmokeTests : IDisposable
         using var automation = new UIA3Automation();
         try
         {
-            var window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+            var window = app.WaitMainWindow(automation, TimeSpan.FromSeconds(30));
             Assert.NotNull(window);
             var cf = window.ConditionFactory;
             AutomationElement Find(string id) =>

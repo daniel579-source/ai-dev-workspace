@@ -37,4 +37,16 @@ static class SmokeApp
         }
         throw new TimeoutException($"{timeout.TotalSeconds:0} 秒內取不到主視窗", last);
     }
+
+    /// <summary>
+    /// 等下拉選單有第 index 項再選（#267）：前一個操作剛改變選單的來源時，負載高的情況下項目可能還沒更新，
+    /// 直接 Select(index) 會 IndexOutOfRangeException。
+    /// </summary>
+    public static void SelectWhenReady(this ComboBox combo, int index, TimeSpan? timeout = null)
+    {
+        var wait = timeout ?? TimeSpan.FromSeconds(10);
+        if (!FlaUI.Core.Tools.Retry.WhileFalse(() => combo.Items.Length > index, wait).Result)
+            throw new TimeoutException($"{wait.TotalSeconds:0} 秒內下拉選單「{combo.AutomationId}」沒有第 {index} 項（目前 {combo.Items.Length} 項）");
+        combo.Select(index);
+    }
 }

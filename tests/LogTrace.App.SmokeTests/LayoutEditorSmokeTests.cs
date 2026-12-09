@@ -134,7 +134,7 @@ public sealed class LayoutEditorSmokeTests : IDisposable
             var state = In(editor, "DoorState").AsComboBox();
             state.Select("關");
             var conveyor = In(editor, "NewDoorConveyor").AsComboBox();
-            conveyor.Select(0);
+            conveyor.SelectWhenReady(0);
             In(editor, "AddDoorConveyor").AsButton().Invoke();
             Assert.True(Retry.WhileFalse(() => In(editor, "EditorStatus").Name.Contains("關聯到"), TimeSpan.FromSeconds(5)).Result,
                 In(editor, "EditorStatus").Name);
@@ -276,15 +276,15 @@ public sealed class LayoutEditorSmokeTests : IDisposable
             In(editor, "PlantName").AsTextBox().Text = "導軌測試廠";
             In(editor, "Add_RailLoop").AsButton().Invoke();
             Assert.True(In(editor, "RailClosed").AsCheckBox().IsChecked);
-            In(editor, "RailSegment").AsComboBox().Select(0);
+            In(editor, "RailSegment").AsComboBox().SelectWhenReady(0);
             In(editor, "InsertRailPoint").AsButton().Invoke();
             Assert.True(Retry.WhileFalse(() => In(editor, "EditorStatus").Name.Contains("插入一點"), TimeSpan.FromSeconds(5)).Result,
                 In(editor, "EditorStatus").Name);
 
             In(editor, "Add_Vehicle").AsButton().Invoke();
-            In(editor, "VehicleRail").AsComboBox().Select(0);
+            In(editor, "VehicleRail").AsComboBox().SelectWhenReady(0);
             In(editor, "Add_Conv").AsButton().Invoke(); // Conv 也可以指定導軌（ADR-0028）
-            In(editor, "VehicleRail").AsComboBox().Select(0);
+            In(editor, "VehicleRail").AsComboBox().SelectWhenReady(0);
             In(editor, "SaveConfig").AsButton().Invoke();
             Assert.True(Retry.WhileFalse(() => In(editor, "EditorStatus").Name.Contains("修訂 1"), TimeSpan.FromSeconds(10)).Result,
                 In(editor, "EditorStatus").Name);

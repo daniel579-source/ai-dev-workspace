@@ -17,6 +17,8 @@ third_party/webview2/
 # 預設忽略所有 CSV，只放行虛構資料的資料夾；新增虛構 CSV 資料夾時在這裡加例外。
 *.csv
 !tests/fixtures/**/*.csv
-!tools/spec-extract/examples/**/*.csv
+# spec-extract/examples 是使用者放 Copilot 輸出的地方，只逐檔放行虛構範例；新增虛構範例時在這裡加檔名。
+!tools/spec-extract/examples/expected-*.csv
+!tools/spec-extract/examples/second-flow.csv
 !validation/knowledge-scenarios/**/*.csv
 !validation/knowledge-wording/**/*.csv

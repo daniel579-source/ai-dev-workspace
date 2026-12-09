@@ -37,6 +37,33 @@ public sealed class SpecTablesTests
     }
 
     [Fact]
+    public void 各廠補充可以用其他設備種類_只供搜尋不依警報代碼顯示_共用資料夾仍限三種()
+    {
+        // #261：各廠專屬規格書描述 RM／STV／AGC 以外的設備或系統（名稱為虛構）
+        var t = SpecTables.Parse(
+        [
+            File(@"shared\RM\rm.csv", "RM", Header,
+                "XCV,錯誤碼,E01,意義（虛構）,,p.1,v1,已審核,,"),                  // 第 2 行：共用資料夾仍限三種
+            File(@"plants\範例廠\wcs.csv", null, Header,
+                "xcv,錯誤碼,E01,輸送異常（虛構）,,虛構廠軟體規格書 p.3,v1,待確認,,",  // 小寫也可以，存成大寫
+                "LIFT-2,狀態碼,S01,待機（虛構）,,虛構廠軟體規格書 p.4,v1,待確認,,",
+                ",錯誤碼,E02,意義（虛構）,,p.5,v1,待確認,,",                         // 第 4 行：各廠補充必填
+                "輸送機,錯誤碼,E03,意義（虛構）,,p.6,v1,待確認,,",                   // 第 5 行：只能用英數字
+                "STV,錯誤碼,E01,走行異常（虛構）,,虛構廠軟體規格書 p.7,v1,待確認,,"),
+        ]);
+
+        var errors = t.Issues.Where(i => !i.Warning).Select(i => (i.File, i.Line, i.Reason)).ToList();
+        Assert.Contains((@"shared\RM\rm.csv", 2, "設備種類「XCV」不是 RM、STV 或 AGC"), errors);
+        Assert.Contains((@"plants\範例廠\wcs.csv", 4, "沒有填設備種類"), errors);
+        Assert.Contains(errors, e => e.Line == 5 && e.Reason.Contains("只能用英數字"));
+        Assert.Equal(3, errors.Count);
+        Assert.Equal(["XCV", "LIFT-2", "STV"], t.Entries.Select(e => e.Device));
+        Assert.Equal(["STV"], t.Lookup("E01").Select(e => e.Device)); // 對應不到設備時也不列出其他設備種類
+        Assert.Empty(t.Lookup("S01"));
+        Assert.Equal("XCV", Assert.Single(t.Search("輸送異常")).Device); // 面板搜尋找得到
+    }
+
+    [Fact]
     public void 格式有誤的列不使用_重複不使用_同一代碼意義不同兩列都留下並提醒_沒有版本提醒()
     {
         var t = SpecTables.Parse(

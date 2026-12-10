@@ -111,7 +111,8 @@ public sealed partial class PlaybackElementViewModel : ObservableObject
     public bool IsRail => Type == LayoutElementType.Rail;
     public bool HasGeometry => !IsConveyor && !LayoutElement.HasPath(Type);
     public bool IsAuxiliary => Type is LayoutElementType.Conveyor or LayoutElementType.Area or LayoutElementType.Label or LayoutElementType.Rail
-        or LayoutElementType.Fence or LayoutElementType.FenceGate or LayoutElementType.Eq; // 圍欄、圍欄門、EQ 不推導狀態（ADR-0020）
+        or LayoutElementType.Fence or LayoutElementType.FenceGate or LayoutElementType.Eq // 圍欄、圍欄門、EQ 不推導狀態（ADR-0020）
+        || LayoutElement.IsFixture(Type); // 現場擺設不推導狀態（ADR-0032）
 
     public double X { get; }
     public double Y { get; }

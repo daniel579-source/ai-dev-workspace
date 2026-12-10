@@ -42,6 +42,14 @@ public enum LayoutElementType
     Bcr,
     /// <summary>磅秤（有 LOG 意義，可以有別名，ADR-0027）：以 owner 指定所屬 Conv。</summary>
     Scale,
+    /// <summary>Server 機櫃（現場擺設，ADR-0032）：黑色、正反面網狀門、內部小燈閃爍（裝飾）；LOG 沒有紀錄，不推導狀態。</summary>
+    ServerCabinet,
+    /// <summary>AP Server 機櫃（現場擺設，ADR-0032）：白色、正反面網狀門、正面小燈閃爍（裝飾）；不推導狀態。</summary>
+    ApServerCabinet,
+    /// <summary>工站電腦（現場擺設，ADR-0032）：白色機櫃，正面上半部透明，內有 PC 主機與螢幕；不推導狀態。</summary>
+    StationPc,
+    /// <summary>自助機（現場擺設，ADR-0032）：紅色立式機台；不推導狀態。</summary>
+    Kiosk,
 }
 
 /// <summary>BCR 讀的對象（ADR-0027）：棧板（沒有寫出）或桶。JSON 中為 pallet、bin。</summary>
@@ -200,6 +208,10 @@ public sealed class LayoutElement
 
     /// <summary>可以指定導軌的種類：搬送機、RM（ADR-0019）與 Conv（ADR-0028）。</summary>
     public static bool CanHaveRail(LayoutElementType type) => type is LayoutElementType.Vehicle or LayoutElementType.Rm or LayoutElementType.Conv;
+
+    /// <summary>現場擺設（ADR-0032）：只是外觀，LOG 沒有紀錄，不推導狀態。</summary>
+    public static bool IsFixture(LayoutElementType type) =>
+        type is LayoutElementType.ServerCabinet or LayoutElementType.ApServerCabinet or LayoutElementType.StationPc or LayoutElementType.Kiosk;
 }
 
 /// <summary>Layout 上的一個點（公尺）。</summary>
@@ -481,15 +493,17 @@ public sealed class PlantConfigDocument
     /// 11：站點與原本的 Conv（dock）合併為 Conv，type 寫 conv（ADR-0026；舊版程式不認得 conv 這個種類）。
     /// 12：BCR 與磅秤（ADR-0027；舊版程式不認得 bcr、scale 這兩個種類）。
     /// 13：Conv 指定導軌（ADR-0028；舊版程式的存檔前檢查不允許 Conv 有導軌）。
+    /// 14：現場擺設（ADR-0032；舊版程式不認得 serverCabinet、apServerCabinet、stationPc、kiosk 這四個種類）。
     /// 存檔時只寫實際用到的最低版本，讓舊版程式照常開啟（ADR-0006 第 7 點）。
     /// </summary>
-    public const int CurrentFormatVersion = 13;
+    public const int CurrentFormatVersion = 14;
 
     /// <summary>
-    /// 這份設定需要的格式版本：有 Conv 指定導軌時為 13；有 BCR 或磅秤時為 12；有 Conv 時為 11；有上層元素或填了上層高度時為 10；有 EQ 時為 9；有工站點、圍欄、圍欄門時為 8；有 RM 或排的配置表時為 7；有填樓板高度時為 6；有電梯時為 5；有導軌時為 4；有防火門時為 3；有雙向或連到搬送機（有交接點）的輸送線時為 2；否則為 1。
+    /// 這份設定需要的格式版本：有現場擺設時為 14；有 Conv 指定導軌時為 13；有 BCR 或磅秤時為 12；有 Conv 時為 11；有上層元素或填了上層高度時為 10；有 EQ 時為 9；有工站點、圍欄、圍欄門時為 8；有 RM 或排的配置表時為 7；有填樓板高度時為 6；有電梯時為 5；有導軌時為 4；有防火門時為 3；有雙向或連到搬送機（有交接點）的輸送線時為 2；否則為 1。
     /// </summary>
     public int RequiredFormatVersion() =>
-        Layout.Elements.Any(e => e.Type == LayoutElementType.Conv && e.Rail is not null) ? 13
+        Layout.Elements.Any(e => LayoutElement.IsFixture(e.Type)) ? 14
+        : Layout.Elements.Any(e => e.Type == LayoutElementType.Conv && e.Rail is not null) ? 13
         : Layout.Elements.Any(e => LayoutElement.HasOwner(e.Type)) ? 12
         : Layout.Elements.Any(e => e.Type == LayoutElementType.Conv) ? 11
         : Layout.Elements.Any(e => e.Deck == LayoutDeck.Upper) || Layout.Floors?.Any(f => f.UpperHeight is not null) == true ? 10

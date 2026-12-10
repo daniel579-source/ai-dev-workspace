@@ -392,6 +392,131 @@ export function createViewer(opts = {}) {
     item.group.add(item.beam);
   }
 
+  // ---- 現場擺設（ADR-0032）：只是外觀，LOG 沒有紀錄，不推導狀態；小燈只是裝飾，不代表狀態 ----
+  // 不設 item.body：回放與編輯器不替它們塗狀態顏色，保持原本的黑、白、紅。
+
+  const ledColors = [0x22C55E, 0x3B82F6, 0xF59E0B]; // 綠、藍、琥珀；避開回放中代表異常的紅色
+  const ledOff = new THREE.Color(0x1E293B);
+  /** 會閃的小燈（InstancedMesh）；每約 0.2 秒隨機切換一部分。 */
+  const blinkers = new Set();
+
+  /** 小燈：list 為各燈的位置 [x, y, z]；隨機給綠、藍、琥珀其中一色，登記閃爍。 */
+  function leds(item, list) {
+    const m = instanced(list.map(([x, y, z]) => at(x, y, z, 0.022, 0.022, 0.012)), new THREE.MeshBasicMaterial({ color: 0xFFFFFF }));
+    const on = list.map(() => new THREE.Color(ledColors[Math.floor(Math.random() * ledColors.length)]));
+    const lit = list.map(() => Math.random() < 0.6);
+    lit.forEach((v, i) => m.setColorAt(i, v ? on[i] : ledOff));
+    m.userData.blink = { on, lit };
+    (item.leds ||= []).push(m);
+    blinkers.add(m);
+    return m;
+  }
+
+  /** 機櫃內一格格的設備（深灰）與每格前後的小燈；ledSides 為要畫小燈的面（1 正面、-1 背面）。 */
+  function cabinetUnits(e, item, t, ledSides) {
+    const top = e.height - 0.12;
+    const n = Math.max(3, Math.min(24, Math.floor((top - 0.15) / 0.16)));
+    const pitch = (top - 0.15) / n;
+    const depth = Math.max(0.1, e.h - 0.24);
+    const units = [];
+    const dots = [];
+    const inner = e.w - 2 * t - 0.06;
+    for (let i = 0; i < n; i++) {
+      const y = 0.15 + pitch * (i + 0.5);
+      units.push(at(0, y, 0, inner, pitch * 0.72, depth));
+      for (const s of ledSides) {
+        const k = 3 + ((i * 5) % 4); // 每格 3～6 個燈，看起來不整齊
+        for (let j = 0; j < k; j++) dots.push([-inner / 2 + 0.05 + j * 0.04, y, s * (depth / 2 + 0.007)]);
+      }
+    }
+    item.group.add(instanced(units, mat(0x374151)));
+    if (dots.length) item.group.add(leds(item, dots));
+  }
+
+  /** 網狀門：半透明的網面、門框與細格線；z 為門所在的深度。 */
+  function meshDoor(w, h, z, color) {
+    const g = new THREE.Group();
+    g.add(box(w - 0.04, h - 0.12, 0.008, mat(color, { transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }), 0, h / 2, z));
+    const frame = [at(0, h - 0.05, z, w, 0.04, 0.02), at(0, 0.11, z, w, 0.04, 0.02), at(-w / 2 + 0.02, h / 2 + 0.03, z, 0.04, h - 0.16, 0.02), at(w / 2 - 0.02, h / 2 + 0.03, z, 0.04, h - 0.16, 0.02)];
+    const grid = [];
+    const nx = Math.max(2, Math.round(w / 0.06));
+    for (let i = 1; i < nx; i++) grid.push(at(-w / 2 + (w / nx) * i, h / 2 + 0.03, z, 0.006, h - 0.16, 0.012));
+    const ny = Math.max(2, Math.round((h - 0.16) / 0.06));
+    for (let i = 1; i < ny; i++) grid.push(at(0, 0.13 + ((h - 0.16) / ny) * i, z, w - 0.04, 0.006, 0.012));
+    g.add(instanced(frame, mat(color)));
+    g.add(instanced(grid, mat(color, { transparent: true, opacity: 0.55 })));
+    g.add(box(0.03, 0.2, 0.03, mat(0x94A3B8), w / 2 - 0.08, h * 0.55, z + Math.sign(z || 1) * 0.02)); // 把手
+    return g;
+  }
+
+  /** 機櫃外殼：頂板、底座、左右側板。 */
+  function cabinetShell(e, color, t) {
+    const shell = mat(color);
+    return instanced([at(0, e.height - t / 2, 0, e.w, t, e.h), at(0, 0.05, 0, e.w, 0.1, e.h),
+      at(-e.w / 2 + t / 2, e.height / 2, 0, t, e.height, e.h), at(e.w / 2 - t / 2, e.height / 2, 0, t, e.height, e.h)], shell);
+  }
+
+  function buildServerCabinet(e, item, white) {
+    // Server 機櫃（黑）與 AP Server 機櫃（白）：正反面網狀門，透過網門看得到設備與閃爍的小燈（ADR-0032）
+    const t = 0.03;
+    item.group.add(cabinetShell(e, white ? 0xF8FAFC : 0x111827, t));
+    cabinetUnits(e, item, t, white ? [1] : [1, -1]); // Server 機櫃前後都有燈；AP Server 機櫃只有正面
+    const door = white ? 0xCBD5E1 : 0x0F172A;
+    item.group.add(meshDoor(e.w, e.height, e.h / 2 - 0.01, door), meshDoor(e.w, e.height, -e.h / 2 + 0.01, door));
+  }
+
+  function buildStationPc(e, item) {
+    // 工站電腦（ADR-0032）：白色機櫃；正面下半部白色門板、上半部透明，裡面放 PC 主機與螢幕
+    const t = 0.03;
+    const white = mat(0xF8FAFC);
+    const mid = e.height * 0.5;
+    item.group.add(cabinetShell(e, 0xF8FAFC, t));
+    item.group.add(box(e.w - 2 * t, e.height - 0.1, t, white, 0, e.height / 2 + 0.05, -e.h / 2 + t / 2)); // 背板
+    item.group.add(box(e.w - 2 * t, mid - 0.1, t, white, 0, (mid + 0.1) / 2, e.h / 2 - t / 2)); // 下半部門板
+    item.group.add(box(0.03, 0.15, 0.03, mat(0x94A3B8), e.w / 2 - 0.08, mid * 0.6, e.h / 2 + 0.01)); // 把手
+    item.group.add(box(e.w - 2 * t, 0.02, e.h - 2 * t, mat(0xE5E7EB), 0, mid, 0)); // 隔板
+    item.group.add(box(e.w - 2 * t, e.height - mid - t, 0.008,
+      mat(0xBFDBFE, { transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }), 0, mid + (e.height - mid - t) / 2, e.h / 2 - 0.005)); // 上半部透明門
+    const room = e.height - mid - t - 0.02; // 上半部的高度
+    const towerH = Math.min(0.42, room * 0.8);
+    const towerD = Math.min(0.42, e.h * 0.7);
+    const tx = -e.w / 2 + t + 0.02 + 0.09;
+    item.group.add(box(0.18, towerH, towerD, darkMat, tx, mid + 0.01 + towerH / 2, 0)); // PC 主機
+    item.group.add(box(0.02, 0.02, 0.01, new THREE.MeshBasicMaterial({ color: 0x22C55E }), tx, mid + 0.01 + towerH * 0.85, towerD / 2 + 0.006)); // 電源燈
+    const screenW = Math.max(0.15, Math.min(0.36, e.w - 2 * t - 0.26));
+    const screenH = Math.min(screenW * 0.62, room * 0.6);
+    const sx = tx + 0.09 + 0.02 + screenW / 2;
+    item.group.add(box(0.1, 0.015, 0.1, darkMat, sx, mid + 0.02, 0)); // 螢幕底座
+    item.group.add(box(0.03, 0.08, 0.03, darkMat, sx, mid + 0.065, 0));
+    item.group.add(box(screenW, screenH, 0.025, darkMat, sx, mid + 0.1 + screenH / 2, 0.02));
+    item.group.add(box(screenW - 0.02, screenH - 0.02, 0.004, new THREE.MeshBasicMaterial({ color: 0x1E40AF }), sx, mid + 0.1 + screenH / 2, 0.034)); // 畫面
+  }
+
+  function buildKiosk(e, item) {
+    // 自助機（ADR-0032）：紅色立式機台；斜放的觸控螢幕、讀卡區與出單口；不放商標、圖案或文字
+    const red = mat(0xDC2626);
+    const baseH = Math.min(0.85, e.height * 0.55);
+    const upperD = e.h * 0.6;
+    const upperZ = -e.h / 2 + upperD / 2;
+    item.group.add(box(e.w, baseH, e.h, red, 0, baseH / 2, 0)); // 下半部
+    item.group.add(box(e.w, e.height - baseH, upperD, red, 0, baseH + (e.height - baseH) / 2, upperZ)); // 上半部
+    item.group.add(box(e.w * 1.02, 0.06, e.h * 1.02, darkMat, 0, 0.03, 0)); // 底座
+    item.group.add(box(e.w * 1.01, 0.05, upperD * 1.02, mat(0xF8FAFC), 0, e.height - 0.12, upperZ)); // 上方的白色飾條
+    const front = upperZ + upperD / 2;
+    const screenH = Math.min(0.45, (e.height - baseH) * 0.55);
+    const screen = new THREE.Group(); // 觸控螢幕：稍微往後仰
+    screen.position.set(0, baseH + 0.08 + screenH / 2, front + 0.02);
+    screen.rotation.x = -0.18;
+    screen.add(box(e.w * 0.82, screenH, 0.04, darkMat), box(e.w * 0.74, screenH * 0.86, 0.006, new THREE.MeshBasicMaterial({ color: 0x1E40AF }), 0, 0, 0.022));
+    item.group.add(screen);
+    const ledge = new THREE.Group(); // 下半部頂面前方的斜台與讀卡區
+    ledge.position.set(0, baseH + 0.02, front + (e.h / 2 - front) / 2);
+    ledge.rotation.x = 0.25;
+    ledge.add(box(e.w * 0.9, 0.03, e.h / 2 - front, mat(0xB91C1C)), box(0.12, 0.012, 0.08, darkMat, e.w * 0.22, 0.02, 0));
+    item.group.add(ledge);
+    item.group.add(box(e.w * 0.4, 0.025, 0.01, darkMat, 0, baseH * 0.62, e.h / 2 + 0.005)); // 出單口
+  }
+
   function buildFence(e, item) {
     // 圍欄（ADR-0020）：沿折線的黃色網狀圍欄，不參與狀態
     const elevation = baseOf(e);
@@ -558,6 +683,7 @@ export function createViewer(opts = {}) {
   }
 
   function disposeItem(item) {
+    for (const m of item.leds || []) blinkers.delete(m);
     item.group.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); });
     item.group.removeFromParent();
   }
@@ -583,6 +709,10 @@ export function createViewer(opts = {}) {
       case 'fireDoor': place(item.group, e, elevation); buildFireDoor(e, item); break;
       case 'bcr': place(item.group, e, elevation); buildBcr(e, item); break;
       case 'scale': place(item.group, e, elevation); buildScale(e, item); break;
+      case 'serverCabinet': place(item.group, e, elevation); buildServerCabinet(e, item, false); break; // 現場擺設（ADR-0032）
+      case 'apServerCabinet': place(item.group, e, elevation); buildServerCabinet(e, item, true); break;
+      case 'stationPc': place(item.group, e, elevation); buildStationPc(e, item); break;
+      case 'kiosk': place(item.group, e, elevation); buildKiosk(e, item); break;
       case 'area': place(item.group, e, elevation); buildArea(e, item); break;
       case 'label':
         place(item.group, e, elevation);
@@ -822,6 +952,23 @@ export function createViewer(opts = {}) {
   renderer.domElement.addEventListener('webglcontextlost', (ev) => {
     ev.preventDefault();
     post({ kind: 'error', message: 'WebGL 中斷（顯示卡驅動程式重設或資源不足）；請關閉後重新開啟' });
+  });
+
+  // 現場擺設的小燈（ADR-0032）：每約 0.2 秒隨機切換一部分，和回放的播放、暫停無關
+  let lastBlink = 0;
+  frameHooks.push(() => {
+    const now = performance.now();
+    if (blinkers.size === 0 || now - lastBlink < 200) return;
+    lastBlink = now;
+    for (const m of blinkers) {
+      const { on, lit } = m.userData.blink;
+      for (let i = 0; i < lit.length; i++) {
+        if (Math.random() >= 0.25) continue;
+        lit[i] = !lit[i];
+        m.setColorAt(i, lit[i] ? on[i] : ledOff);
+      }
+      m.instanceColor.needsUpdate = true;
+    }
   });
 
   renderer.setAnimationLoop(() => {

@@ -48,7 +48,7 @@ public sealed class ParsedFieldsSmokeTests : IDisposable
             In(main, "SearchFilters").Patterns.ExpandCollapse.Pattern.Expand();
             var kind = In(main, "FilterKind").AsComboBox();
             kind.Select("Layout 元素");
-            In(main, "FilterElement").AsComboBox().Select(0);
+            In(main, "FilterElement").AsComboBox().SelectWhenReady(0);
             In(main, "Search").AsButton().Invoke();
             Assert.True(Retry.WhileFalse(() => In(main, "SearchStatus").Name.Contains("符合 2 筆"), TimeSpan.FromSeconds(10)).Result, In(main, "SearchStatus").Name);
 
@@ -57,7 +57,7 @@ public sealed class ParsedFieldsSmokeTests : IDisposable
             var cfg = Retry.WhileNull(() => In(editor, "ConfigList").FindFirstChild(cf.ByControlType(ControlType.ListItem)), TimeSpan.FromSeconds(10)).Result!;
             cfg.AsListBoxItem().Select();
             In(editor, "OpenSelectedConfig").AsButton().Invoke();
-            In(editor, "CompareCase").AsComboBox().Select(0);
+            In(editor, "CompareCase").AsComboBox().SelectWhenReady(0);
             In(editor, "LoadCaseCompare").AsButton().Invoke();
             var a09 = Retry.WhileNull(() => In(editor, "UnmappedList").FindAllDescendants().FirstOrDefault(e => e.Name.Contains("A-09")), TimeSpan.FromSeconds(5)).Result!;
             // 在 3D 畫布上選取元素，再雙擊未對應的編號（#117：WebView2 收不到 WPF 的拖放）

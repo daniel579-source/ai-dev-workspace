@@ -351,6 +351,7 @@ public static class LayoutElementTypes
             LayoutElementType.Rack, LayoutElementType.FireDoor, LayoutElementType.Bcr, LayoutElementType.Scale]),
         new("其他公司", [LayoutElementType.Eq]),
         new("輔助", [LayoutElementType.Conveyor, LayoutElementType.Rail, LayoutElementType.Fence, LayoutElementType.FenceGate, LayoutElementType.Area, LayoutElementType.Label]),
+        new("現場擺設", [LayoutElementType.ServerCabinet, LayoutElementType.ApServerCabinet, LayoutElementType.StationPc, LayoutElementType.Kiosk]), // ADR-0032
     ];
 
     /// <summary>可以新增的種類（依分組的順序）。</summary>
@@ -417,6 +418,10 @@ public static class LayoutElementTypes
         LayoutElementType.Eq => "EQ",
         LayoutElementType.Bcr => "BCR",
         LayoutElementType.Scale => "磅秤",
+        LayoutElementType.ServerCabinet => "Server 機櫃",
+        LayoutElementType.ApServerCabinet => "AP Server 機櫃",
+        LayoutElementType.StationPc => "工站電腦",
+        LayoutElementType.Kiosk => "自助機",
         _ => type.ToString(),
     };
 
@@ -438,6 +443,10 @@ public static class LayoutElementTypes
         LayoutElementType.Eq => "eqp", // 舊設定檔中原本的 Conv（dock）是 eq 開頭
         LayoutElementType.Bcr => "bc",
         LayoutElementType.Scale => "sc",
+        LayoutElementType.ServerCabinet => "svr",
+        LayoutElementType.ApServerCabinet => "aps",
+        LayoutElementType.StationPc => "wpc",
+        LayoutElementType.Kiosk => "ksk",
         _ => "el",
     };
 
@@ -457,6 +466,9 @@ public static class LayoutElementTypes
         LayoutElementType.Label => (3, 1, 0),
         LayoutElementType.Bcr => (0.5, 0.5, 1.2),
         LayoutElementType.Scale => (1.5, 1.5, 0.1),
+        LayoutElementType.ServerCabinet or LayoutElementType.ApServerCabinet => (0.6, 1.2, 2.0), // 一般 42U 機櫃（ADR-0032）
+        LayoutElementType.StationPc => (0.6, 0.6, 1.8),
+        LayoutElementType.Kiosk => (0.6, 0.5, 1.6),
         _ => (0, 0, 0),
     };
 }

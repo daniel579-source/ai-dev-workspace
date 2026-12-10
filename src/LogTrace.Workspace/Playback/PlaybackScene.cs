@@ -78,6 +78,9 @@ public static class PlaybackScene
         LayoutElementType.Label => 2,
         LayoutElementType.Bcr => 1.2, // 立柱上的讀取頭（ADR-0027）
         LayoutElementType.Scale => 0.1, // 貼在地板上的秤台（ADR-0027）
+        LayoutElementType.ServerCabinet or LayoutElementType.ApServerCabinet => 2.0, // 現場擺設（ADR-0032）
+        LayoutElementType.StationPc => 1.8,
+        LayoutElementType.Kiosk => 1.6,
         _ => 0.02, // 區域、導軌：貼在地板上
     };
 

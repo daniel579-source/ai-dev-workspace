@@ -22,3 +22,6 @@ third_party/webview2/
 !tools/spec-extract/examples/second-flow.csv
 !validation/knowledge-scenarios/**/*.csv
 !validation/knowledge-wording/**/*.csv
+
+# 現場測試套件的結果（可能含現場資料）只放本機，不進 repo
+tests/field-kit/results/

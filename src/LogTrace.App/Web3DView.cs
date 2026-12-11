@@ -28,6 +28,29 @@ public abstract class Web3DView : Grid
     /// <summary>WebView2 的使用者資料資料夾；程式啟動時設定，回放與編輯器共用同一個瀏覽器環境。</summary>
     public static string? DefaultUserDataFolder { get; set; }
 
+    /// <summary>
+    /// 建立過的瀏覽器環境與「瀏覽器程序已結束」：程式結束時等它們放開使用者資料資料夾（#279）。
+    /// 保留環境的參考，事件才會觸發。只在畫面執行緒上使用。
+    /// </summary>
+    static readonly List<(CoreWebView2Environment Env, Task Exited)> Browsers = [];
+
+    /// <summary>
+    /// 程式結束前呼叫（所有 3D 畫面都已 Shutdown）：等瀏覽器程序全部結束、放開使用者資料資料夾，最多等 timeout；
+    /// 時間到就照常結束（#279）。等待期間畫面執行緒繼續處理訊息（事件在畫面執行緒上觸發）。
+    /// </summary>
+    public static void WaitForBrowserExit(TimeSpan timeout)
+    {
+        var all = Task.WhenAll(Browsers.Select(b => b.Exited));
+        if (all.IsCompleted) return;
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        all.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = timeout };
+        timer.Tick += (_, _) => frame.Continue = false;
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+        timer.Stop();
+    }
+
     protected static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     readonly TextBlock _status = new() { Foreground = Brushes.DimGray, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -128,6 +151,9 @@ public abstract class Web3DView : Grid
                 "--disable-domain-reliability --no-pings --disable-features=msSmartScreenProtection,AutofillServerCommunication")
             { AllowSingleSignOnUsingOSPrimaryAccount = false };
             var env = await CoreWebView2Environment.CreateAsync(RuntimeFolder, DefaultUserDataFolder, options);
+            var exited = new TaskCompletionSource();
+            env.BrowserProcessExited += (_, _) => exited.TrySetResult();
+            Browsers.Add((env, exited.Task));
             _web = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xF8, 0xFA, 0xFC) };
             AutomationProperties.SetAutomationId(_web, AutomationPrefix);
             SetRow(_web, 1);

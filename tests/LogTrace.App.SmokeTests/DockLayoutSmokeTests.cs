@@ -4,6 +4,7 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Tools;
 using FlaUI.UIA3;
 using LogTrace.Tests.Support;
+using Xunit.Abstractions;
 
 namespace LogTrace.App.SmokeTests;
 
@@ -16,7 +17,13 @@ public sealed class DockLayoutSmokeTests : IDisposable
     readonly TempFolder _tmp = new();
     readonly string _dataRoot;
 
-    public DockLayoutSmokeTests() => _dataRoot = Path.Combine(_tmp.Path, "AppData");
+    public DockLayoutSmokeTests(ITestOutputHelper output)
+    {
+        _output = output;
+        _dataRoot = Path.Combine(_tmp.Path, "AppData");
+    }
+
+    readonly ITestOutputHelper _output;
 
     public void Dispose() => _tmp.Dispose();
 
@@ -211,23 +218,56 @@ public sealed class DockLayoutSmokeTests : IDisposable
             // 測試用真實的滑鼠：先把視窗移到最上層，避免其他視窗蓋住分隔線（#201）
             main.SetForeground();
             FlaUI.Core.Input.Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(300));
-            var title = main.FindFirstDescendant(main.ConditionFactory.ByName("詳細資訊"))!.BoundingRectangle;
-            System.Drawing.Rectangle[] Splitters() => main.FindAllDescendants(main.ConditionFactory.ByControlType(FlaUI.Core.Definitions.ControlType.Thumb))
-                .Select(t => t.BoundingRectangle)
-                .Where(r => r.Height > r.Width && r.Left > title.Left && r.Top <= title.Bottom && r.Bottom >= title.Top)
-                .OrderBy(r => r.Left).ToArray();
-            var splitter = Splitters().First();
-            var from = splitter.Center();
-            var to = new System.Drawing.Point(from.X + 120, from.Y);
-            FlaUI.Core.Input.Mouse.Drag(from, to);
-            // 等畫面上的分隔線真的移到拖曳終點附近，才關閉程式（關閉時保存版面）；不用固定的等待時間
-            var moved = Retry.WhileFalse(() => Splitters().Any(r => Math.Abs(r.Center().X - to.X) <= 10), TimeSpan.FromSeconds(5)).Result;
-            dragged = $"分隔線 {splitter} 拖到 {to}；拖曳後的分隔線 {string.Join("、", Splitters())}";
-            Assert.True(moved, "分隔線沒有移動（滑鼠可能被其他操作干擾）：" + dragged);
+            var cf = main.ConditionFactory;
+            // 與「詳細資訊」標題同高、在它右邊的直向分隔線；每次重新取標題位置（版面可能還在變）
+            System.Drawing.Rectangle[] Splitters()
+            {
+                var title = main.FindFirstDescendant(cf.ByName("詳細資訊"))?.BoundingRectangle ?? default;
+                return main.FindAllDescendants(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Thumb))
+                    .Select(t => t.BoundingRectangle)
+                    .Where(r => r.Height > r.Width && r.Left > title.Left && r.Top <= title.Bottom && r.Bottom >= title.Top)
+                    .OrderBy(r => r.Left).ToArray();
+            }
+            // 版面穩定：連續 3 次（間隔 200 毫秒）取得相同的 3 條分隔線（#268）
+            System.Drawing.Rectangle[] Stable()
+            {
+                System.Drawing.Rectangle[] last = [];
+                int same = 0;
+                Retry.WhileFalse(() =>
+                {
+                    var now = Splitters();
+                    same = now.Length == 3 && now.SequenceEqual(last) ? same + 1 : 0;
+                    last = now;
+                    return same >= 2;
+                }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200));
+                return last;
+            }
+
+            var start = Stable();
+            Assert.True(start.Length == 3, "下方一排的分隔線不是 3 條：" + string.Join("、", start));
+            var to = new System.Drawing.Point(start[0].Center().X + 120, start[0].Center().Y);
+            // 受測的是「其他面板依比例縮放」，拖曳只是手段：拖曳沒有生效（#268，整個方案一起跑時偶爾發生、無法穩定重現）時，
+            // 存下全螢幕截圖並重拖一次；兩次都沒有生效才失敗。重拖時從分隔線目前的位置拖到同一個終點
+            for (int attempt = 1; ; attempt++)
+            {
+                var from = Splitters().FirstOrDefault(start[0]).Center();
+                FlaUI.Core.Input.Mouse.Drag(from, to);
+                // 等畫面上的分隔線移到拖曳終點附近、版面穩定，才關閉程式（關閉時保存版面）
+                var after = Stable();
+                dragged += $"第 {attempt} 次：從 {from} 拖到 {to}，拖曳後的分隔線 {string.Join("、", after)}；";
+                if (after.Length == 3 && Math.Abs(after[0].Center().X - to.X) <= 10) break;
+                var shot = Path.Combine(Path.GetTempPath(), "LogTraceSmokeFailures", $"splitter-{DateTime.Now:yyyyMMdd-HHmmss}-{attempt}.png");
+                Directory.CreateDirectory(Path.GetDirectoryName(shot)!);
+                FlaUI.Core.Capturing.Capture.Screen().ToFile(shot);
+                _output.WriteLine($"拖曳沒有生效，截圖：{shot}；{dragged}");
+                Assert.True(attempt < 2, "分隔線拖曳兩次都沒有生效：" + dragged + "截圖在 " + Path.GetDirectoryName(shot));
+                main.SetForeground();
+                FlaUI.Core.Input.Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(300));
+            }
         });
 
         double states = Width("elementstate"), raw = Width("rawlog"), incidents = Width("incidents"), detail = Width("detail");
-        var widths = $"詳細資訊 {detail}、元素狀態 {states}、原始 LOG {raw}、異常紀錄 {incidents}；{dragged}";
+        var widths = $"詳細資訊 {detail}、元素狀態 {states}、原始 LOG {raw}、異常紀錄 {incidents}；{dragged}；結構 {Structure()}";
         Assert.True(detail > states, widths);
         // 分隔線右邊的面板依同一比例縮小：彼此的比例不變（預設 1：1：1.4）
         Assert.True(Math.Abs(states / raw - 1.0) < 0.005, widths);

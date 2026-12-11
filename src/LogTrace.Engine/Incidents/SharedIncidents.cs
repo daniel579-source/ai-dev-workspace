@@ -55,7 +55,8 @@ public static class SharedIncidents
     public const string SharedFolder = "shared", IncidentsFolder = "incidents", SourcesFolder = "shared-sources";
 
     /// <summary>
-    /// 現象相似度門檻的預設值（補充 8，可以調整）。以虛構的多廠情境集量測後決定（見 ADR-0023 後續驗證）。
+    /// 現象相似度門檻的預設值（補充 8，可以調整）。相似度分組預設不使用、工程師勾選後才加入（使用者 2026-12-11 決定）；
+    /// 虛構多廠情境集的量測見 validation/results/shared-threshold-169-dev-pc.md。
     /// </summary>
     public const double DefaultThreshold = 0.80;
 

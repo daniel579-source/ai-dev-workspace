@@ -7,8 +7,12 @@
     <DockPanel Margin="8">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
             <Button Content="重新整理" Command="{Binding RefreshCommand}" Padding="10,2" AutomationProperties.AutomationId="SharedRefresh" />
-            <TextBlock Text="現象相似度門檻：" VerticalAlignment="Center" Margin="16,0,4,0" />
+            <CheckBox Content="加入現象相似度" IsChecked="{Binding UseSimilarity}" VerticalAlignment="Center" Margin="16,0,0,0"
+                      ToolTip="預設只依警報代碼分組；勾選後也把現象意思相近的紀錄併成一組（只是提示，需要 Ollama 與 bge-m3）"
+                      AutomationProperties.AutomationId="SharedUseSimilarity" />
+            <TextBlock Text="門檻：" VerticalAlignment="Center" Margin="8,0,4,0" />
             <TextBox Text="{Binding ThresholdText, UpdateSourceTrigger=PropertyChanged}" Width="60" VerticalContentAlignment="Center"
+                     IsEnabled="{Binding UseSimilarity}"
                      ToolTip="0 到 1；越高越嚴格（只看現象相似度，同警報代碼一律成組）" AutomationProperties.AutomationId="SharedThreshold" />
             <Button Content="重新分組" Command="{Binding RecomputeCommand}" Padding="10,2" Margin="4,0,0,0" AutomationProperties.AutomationId="SharedRecompute" />
             <TextBlock Text="使用者：" VerticalAlignment="Center" Margin="16,0,4,0" />

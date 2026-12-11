@@ -11,6 +11,7 @@ public sealed class SharedIncidentsViewModelTests : IDisposable
     readonly TempFolder _tmp = new();
     readonly string _plants;
     readonly SharedIncidentsViewModel _vm;
+    readonly FakeEmbedder _embedder = new();
     static readonly DateTimeOffset T0 = new(2030, 1, 11, 9, 0, 0, TimeSpan.FromHours(8));
 
     public SharedIncidentsViewModelTests()
@@ -19,7 +20,7 @@ public sealed class SharedIncidentsViewModelTests : IDisposable
         AddPlant("plant-a", "虛構甲廠", ("IR-A1", "vh-1", "E101"));
         AddPlant("plant-b", "虛構乙廠", ("IR-B1", "vh-2", "e101"));
         _vm = new SharedIncidentsViewModel(new PlantConfigLibrary(_plants), Path.Combine(_tmp.Path, "Knowledge"),
-            Path.Combine(_tmp.Path, SharedIncidents.SourcesFolder), null, (_, _) => true)
+            Path.Combine(_tmp.Path, SharedIncidents.SourcesFolder), _embedder, (_, _) => true)
         { Clock = () => T0.AddDays(1), UserName = "跨廠工程師" };
     }
 
@@ -64,7 +65,25 @@ public sealed class SharedIncidentsViewModelTests : IDisposable
         Assert.Equal(2, group.Group.PlantCount);
         Assert.Contains("共同代碼 E101", group.Text);
         Assert.Equal(2, _vm.Items.Count);
-        Assert.Contains("向量搜尋沒有設定", _vm.Status);
+        Assert.Contains("只依警報代碼分組", _vm.Status);
+        Assert.Empty(_embedder.Embedded); // 預設不加入現象相似度，不產生向量
+    }
+
+    [Fact]
+    public async Task 勾選加入現象相似度後_代碼不同但現象相同的紀錄也併入()
+    {
+        AddPlant("plant-c", "虛構丙廠", ("IR-C1", "vh-1", "E999"));
+        await _vm.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(2, Assert.Single(_vm.Groups).Group.PlantCount);
+
+        _vm.UseSimilarity = true;
+        await _vm.RecomputeCommand.ExecuteAsync(null);
+
+        var group = Assert.Single(_vm.Groups);
+        Assert.Equal(3, group.Group.PlantCount);
+        Assert.Contains("最高相似度 1.00", group.Text);
+        Assert.Contains("相似度只是提示", _vm.Status);
+        Assert.Equal(3, _embedder.Embedded.Count);
     }
 
     [Fact]
@@ -122,12 +141,13 @@ public sealed class SharedIncidentsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task 門檻格式不對時不分組()
+    public async Task 加入現象相似度且門檻格式不對時不分組()
     {
         await _vm.RefreshCommand.ExecuteAsync(null);
+        _vm.UseSimilarity = true;
         _vm.ThresholdText = "abc";
 
-        _vm.RecomputeCommand.Execute(null);
+        await _vm.RecomputeCommand.ExecuteAsync(null);
 
         Assert.Empty(_vm.Groups);
         Assert.Contains("相似度門檻", _vm.Status);

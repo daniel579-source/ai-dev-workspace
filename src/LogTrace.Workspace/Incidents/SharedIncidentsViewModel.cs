@@ -62,7 +62,14 @@ public sealed partial class SharedIncidentsViewModel : ObservableObject
     [ObservableProperty]
     public partial string UserName { get; set; } = Environment.UserName;
 
-    /// <summary>現象相似度門檻（0～1，可以調整；補充 8）。</summary>
+    /// <summary>
+    /// 加入現象相似度分組（預設不勾選，只依警報代碼；使用者 2026-12-11 決定，#169）：
+    /// 虛構情境集的量測中，只看現象文字時同一種異常與不同異常的相似度重疊很多，所以相似度分組只是提示。
+    /// </summary>
+    [ObservableProperty]
+    public partial bool UseSimilarity { get; set; }
+
+    /// <summary>現象相似度門檻（0～1，可以調整；補充 8）；勾選「加入現象相似度」時才使用。</summary>
     [ObservableProperty]
     public partial string ThresholdText { get; set; } = SharedIncidents.DefaultThreshold.ToString("0.00", CultureInfo.InvariantCulture);
 
@@ -155,11 +162,13 @@ public sealed partial class SharedIncidentsViewModel : ObservableObject
         _items = SharedIncidents.Eligible(_plants).ToList();
         Items.Clear();
         foreach (var i in _items) Items.Add(new(i));
-        var similarity = await LoadVectorsAsync();
-        Recompute();
+        _vectors = null;
+        _vectorNote = "";
         LoadEntries();
-        Status = $"{_plants.Count} 個廠、{_items.Count} 筆已審核的紀錄；候選組 {Groups.Count} 組。{similarity}";
+        await RecomputeAsync();
     }
+
+    string _vectorNote = "";
 
     /// <summary>取得各廠紀錄現象的向量（沿用各廠的 symptoms.vec）；向量搜尋不能用時只依警報代碼分組。</summary>
     async Task<string> LoadVectorsAsync()
@@ -191,21 +200,33 @@ public sealed partial class SharedIncidentsViewModel : ObservableObject
     bool TryThreshold(out double threshold) =>
         double.TryParse(ThresholdText, NumberStyles.Float, CultureInfo.InvariantCulture, out threshold) && threshold is > 0 and <= 1;
 
-    /// <summary>依目前的門檻重新分組（不重新讀檔）。</summary>
+    /// <summary>
+    /// 重新分組（不重新讀檔）：預設只依警報代碼；勾選「加入現象相似度」時，第一次先取得向量，再依門檻加入相似度分組。
+    /// </summary>
     [RelayCommand]
-    void Recompute()
+    async Task RecomputeAsync()
     {
         Groups.Clear();
-        if (!TryThreshold(out var threshold))
+        var threshold = 1.0;
+        if (UseSimilarity)
         {
-            Status = "相似度門檻要是 0 到 1 之間的數字（例如 0.80）。";
-            return;
+            if (!TryThreshold(out threshold))
+            {
+                Status = "相似度門檻要是 0 到 1 之間的數字（例如 0.80）。";
+                return;
+            }
+            if (_vectors is null) _vectorNote = await LoadVectorsAsync();
         }
-        foreach (var g in SharedIncidents.FindGroups(_items, _vectors, threshold))
+        var vectors = UseSimilarity ? _vectors : null;
+        foreach (var g in SharedIncidents.FindGroups(_items, vectors, threshold))
             Groups.Add(new(g, $"{g.DeviceType}｜{g.PlantCount} 個廠、{g.Items.Count} 筆"
                 + (g.CommonAlarmCodes.Count > 0 ? $"｜共同代碼 {string.Join("、", g.CommonAlarmCodes)}" : "")
                 + (g.BestSimilarity is { } s ? $"｜最高相似度 {s:0.00}" : "")
                 + $"｜{g.Items[0].Version.Content.Symptom}"));
+        Status = $"{_plants.Count} 個廠、{_items.Count} 筆已審核的紀錄；候選組 {Groups.Count} 組。"
+            + (!UseSimilarity ? "只依警報代碼分組；勾選「加入現象相似度」後按「重新分組」，可以加入意思相近的紀錄（只是提示）。"
+                : vectors is null ? _vectorNote
+                : "已加入現象相似度分組：相似度只是提示，請逐筆確認是不是同一種異常。");
     }
 
     partial void OnSelectedGroupChanged(SharedGroupRowViewModel? value)

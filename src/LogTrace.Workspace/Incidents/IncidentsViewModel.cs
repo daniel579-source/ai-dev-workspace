@@ -325,9 +325,17 @@ public sealed partial class IncidentsViewModel : ObservableObject
             + (check.Warnings.Count == 0 ? "" : "\n提醒：" + string.Join("；", check.Warnings));
     }
 
-    static string DetailText(IncidentRecord r)
+    internal static string SourceLabel(IncidentSource s) => s switch
     {
-        var lines = new List<string> { $"{r.Id}　{StatusLabel(r.Status)}　來源：{(r.Source == IncidentSource.Case ? "案件" : "維修紀錄")}　撰寫者：{r.Author}" };
+        IncidentSource.Case => "案件",
+        IncidentSource.Maintenance => "維修紀錄",
+        _ => "多廠共用",
+    };
+
+    internal static string DetailText(IncidentRecord r)
+    {
+        var lines = new List<string> { $"{r.Id}　{StatusLabel(r.Status)}　來源：{SourceLabel(r.Source)}　撰寫者：{r.Author}"
+            + (r.PlantCount is { } n ? $"　涵蓋 {n} 個廠" : "") };
         if (r.Status == IncidentStatus.Disabled) lines.Add($"停用理由：{r.DisabledReason}");
         if (r.Status == IncidentStatus.Obsolete)
         {

@@ -1,7 +1,10 @@
 namespace LogTrace.Engine.Incidents;
 
-/// <summary>異常紀錄的來源：從案件建立，或整理過去的維修紀錄（ADR-0016 第 3 點）。</summary>
-public enum IncidentSource { Case, Maintenance }
+/// <summary>
+/// 異常紀錄的來源：從案件建立、整理過去的維修紀錄（ADR-0016 第 3 點），
+/// 或多廠共用條目（ADR-0023 第 3 點，#169：由至少 2 個廠的已審核紀錄彙整、去除廠別資訊）。
+/// </summary>
+public enum IncidentSource { Case, Maintenance, Shared }
 
 /// <summary>異常紀錄的狀態（ADR-0016 第 2、3 點）。</summary>
 public enum IncidentStatus
@@ -77,10 +80,12 @@ public sealed record IncidentRecord
     /// 這個程式能讀的最新格式版本。版本 2 加上「已過時」狀態與理由（#167）：只有標示為已過時的紀錄寫成 2，
     /// 其他維持 1，舊版程式讀到已過時的紀錄時提示「請更新程式」（使用者，2026-11-17）。
     /// </summary>
-    public const int CurrentFormatVersion = 2;
+    /// <remarks>版本 3 是多廠共用條目（來源 shared、涵蓋廠數，#169）：舊版程式不認得，讀到時提示「請更新程式」。</remarks>
+    public const int CurrentFormatVersion = 3;
 
-    /// <summary>寫入時的格式版本：已過時為 2，其他為 1。</summary>
-    public static int FormatVersionFor(IncidentStatus status) => status == IncidentStatus.Obsolete ? 2 : 1;
+    /// <summary>寫入時的格式版本：共用條目為 3，已過時為 2，其他為 1。</summary>
+    public static int FormatVersionFor(IncidentRecord record) =>
+        record.Source == IncidentSource.Shared ? 3 : record.Status == IncidentStatus.Obsolete ? 2 : 1;
 
     public int FormatVersion { get; init; } = CurrentFormatVersion;
     public required string Id { get; init; }
@@ -97,5 +102,7 @@ public sealed record IncidentRecord
     public string? DisabledReason { get; init; }
     /// <summary>標示已過時的理由（可以不填，#167）；不是已過時時為 null。</summary>
     public string? ObsoleteReason { get; init; }
+    /// <summary>涵蓋廠數（多廠共用條目，ADR-0023 第 3 點）：彙整了幾個廠的紀錄；廠別的紀錄為 null（不寫出）。</summary>
+    public int? PlantCount { get; init; }
     public IReadOnlyList<IncidentHistoryEntry> History { get; init; } = [];
 }

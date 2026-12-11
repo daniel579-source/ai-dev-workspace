@@ -132,12 +132,12 @@ public sealed class IncidentObsoleteTests : IDisposable
     [Fact]
     public void 舊版程式只能讀到版本1_讀到版本2時提示更新()
     {
-        // 舊版程式的判斷：格式版本大於它能讀的版本時列為「較新」（以版本 3 模擬本程式之後的版本）
+        // 舊版程式的判斷：格式版本大於它能讀的版本時列為「較新」（以版本 4 模擬本程式之後的版本；版本 3 是共用條目，#169）
         Directory.CreateDirectory(Store.Folder);
-        File.WriteAllText(Path.Combine(Store.Folder, "IR-9.json"), "{\"formatVersion\": 3, \"id\": \"IR-9\"}");
+        File.WriteAllText(Path.Combine(Store.Folder, "IR-9.json"), "{\"formatVersion\": 4, \"id\": \"IR-9\"}");
 
         var issue = Assert.Single(Store.LoadAll().Issues);
-        Assert.Contains("格式版本 3 較新，請更新程式", issue.Reason);
-        Assert.Equal(2, IncidentRecord.CurrentFormatVersion);
+        Assert.Contains("格式版本 4 較新，請更新程式", issue.Reason);
+        Assert.Equal(3, IncidentRecord.CurrentFormatVersion);
     }
 }

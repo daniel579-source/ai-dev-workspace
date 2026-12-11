@@ -68,7 +68,12 @@ public static class IncidentWorkflow
         CreatedAt = now,
         Work = content,
         QueuedAt = now,
-        History = [new(now, author.Trim(), source == IncidentSource.Maintenance ? "建立（維修紀錄）" : "建立草稿", "")],
+        History = [new(now, author.Trim(), source switch
+        {
+            IncidentSource.Maintenance => "建立（維修紀錄）",
+            IncidentSource.Shared => "建立（多廠共用）",
+            _ => "建立草稿",
+        }, "")],
     };
 
     /// <summary>目前有效的一版：已審核與修訂中時為最新一版；草稿與停用時為 null（查詢不列出）。</summary>

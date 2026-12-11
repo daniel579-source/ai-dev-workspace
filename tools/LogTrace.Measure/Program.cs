@@ -7,6 +7,8 @@ using LogTrace.Measure;
 Console.OutputEncoding = Encoding.UTF8;
 if (args.Length > 0 && args[0] == "--ui-helper") return UiHelper.Run(args); // UI Automation 輔助處理程序（AppMeasure 呼叫）
 string? Arg(string name) => args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
+// 多廠共用的現象相似度門檻（#169）：LogTrace.Measure --shared-threshold <scenarios.json> --out <結果 .md>
+if (Arg("--shared-threshold") is { } scenarios) return await SharedThreshold.RunAsync(scenarios, Arg("--out") ?? "shared-threshold.md");
 var app = Arg("--app");
 var dataRoot = Arg("--data-root");
 var logs = Arg("--logs");

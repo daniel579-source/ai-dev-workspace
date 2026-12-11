@@ -1,0 +1,67 @@
+{
+  "note": "範例／虛構：多廠共用的現象相似度門檻情境集（#169，ADR-0023 第 3 點補充 8）。全部由開發者編寫，不來自任何真實設備、LOG、規格書或異常紀錄。issue 相同的現象是同一種異常（應該成組），issue 不同的不應成組；警報代碼刻意不寫，只量現象相似度。",
+  "items": [
+    { "issue": "rm-travel-overload", "type": "RM", "plant": "甲", "symptom": "RM 走行中突然停止，畫面顯示走行馬達過載" },
+    { "issue": "rm-travel-overload", "type": "RM", "plant": "乙", "symptom": "堆垛機水平移動時停住，走行馬達跳脫" },
+    { "issue": "rm-travel-overload", "type": "RM", "plant": "丙", "symptom": "走行軸過負荷異常，RM 停在軌道中間" },
+
+    { "issue": "rm-hoist-overload", "type": "RM", "plant": "甲", "symptom": "RM 昇降中停止，昇降馬達過載" },
+    { "issue": "rm-hoist-overload", "type": "RM", "plant": "乙", "symptom": "堆垛機升降途中停住，升降馬達跳脫" },
+    { "issue": "rm-hoist-overload", "type": "RM", "plant": "丙", "symptom": "昇降軸過負荷，載台停在半空中" },
+
+    { "issue": "rm-fork-position", "type": "RM", "plant": "甲", "symptom": "RM 叉取時貨叉伸出不到位，取貨失敗" },
+    { "issue": "rm-fork-position", "type": "RM", "plant": "乙", "symptom": "貨叉伸縮位置異常，堆垛機無法把棧板叉出來" },
+    { "issue": "rm-fork-position", "type": "RM", "plant": "丙", "symptom": "叉子伸出時間逾時，取貨動作中止" },
+
+    { "issue": "rm-double-storage", "type": "RM", "plant": "甲", "symptom": "RM 入庫時儲位已經有貨，二重格納" },
+    { "issue": "rm-double-storage", "type": "RM", "plant": "乙", "symptom": "放貨時偵測到儲位有東西，判定重複入庫" },
+    { "issue": "rm-double-storage", "type": "RM", "plant": "丙", "symptom": "要入庫的格位已有棧板，堆垛機停止放貨" },
+
+    { "issue": "rm-empty-retrieval", "type": "RM", "plant": "甲", "symptom": "RM 出庫時儲位沒有貨，空出庫" },
+    { "issue": "rm-empty-retrieval", "type": "RM", "plant": "乙", "symptom": "去取貨結果格位是空的，系統說有庫存" },
+    { "issue": "rm-empty-retrieval", "type": "RM", "plant": "丙", "symptom": "出庫叉取時檢出無荷，庫存資料與實物不符" },
+
+    { "issue": "rm-load-protrusion", "type": "RM", "plant": "甲", "symptom": "RM 載台上的貨物突出，荷姿檢查異常" },
+    { "issue": "rm-load-protrusion", "type": "RM", "plant": "乙", "symptom": "貨物超出棧板邊緣，外形檢測不通過" },
+    { "issue": "rm-load-protrusion", "type": "RM", "plant": "丙", "symptom": "荷物凸出感測器動作，堆垛機不搬送" },
+
+    { "issue": "rm-comm-timeout", "type": "RM", "plant": "甲", "symptom": "RM 與上位系統通訊逾時，指令沒有回應" },
+    { "issue": "rm-comm-timeout", "type": "RM", "plant": "乙", "symptom": "堆垛機和 WCS 斷線，命令一直等不到完成" },
+    { "issue": "rm-comm-timeout", "type": "RM", "plant": "丙", "symptom": "上位通信異常，RM 收不到搬送指令" },
+
+    { "issue": "rm-door-interlock", "type": "RM", "plant": "甲", "symptom": "維修門打開，RM 安全互鎖停止" },
+    { "issue": "rm-door-interlock", "type": "RM", "plant": "乙", "symptom": "有人開了巷道門，堆垛機緊急停止" },
+    { "issue": "rm-door-interlock", "type": "RM", "plant": "丙", "symptom": "安全門開啟訊號，RM 全部動作中止" },
+
+    { "issue": "stv-travel-overload", "type": "STV", "plant": "甲", "symptom": "搬送台車走行中停止，走行馬達過載" },
+    { "issue": "stv-travel-overload", "type": "STV", "plant": "乙", "symptom": "軌道台車跑到一半停住，馬達跳脫" },
+    { "issue": "stv-travel-overload", "type": "STV", "plant": "丙", "symptom": "STV 走行過負荷，停在軌道上" },
+
+    { "issue": "stv-stop-position", "type": "STV", "plant": "甲", "symptom": "台車停止位置偏移，到站後無法移載" },
+    { "issue": "stv-stop-position", "type": "STV", "plant": "乙", "symptom": "STV 停車位置不準，和輸送機對不齊" },
+    { "issue": "stv-stop-position", "type": "STV", "plant": "丙", "symptom": "定位停止異常，台車超過站點" },
+
+    { "issue": "stv-transfer-timeout", "type": "STV", "plant": "甲", "symptom": "台車移載逾時，貨物卡在台車與輸送機中間" },
+    { "issue": "stv-transfer-timeout", "type": "STV", "plant": "乙", "symptom": "STV 卸貨時輸送滾輪轉了很久，貨還沒過去" },
+    { "issue": "stv-transfer-timeout", "type": "STV", "plant": "丙", "symptom": "移載動作超時，荷物沒有完全離開台車" },
+
+    { "issue": "stv-collision-sensor", "type": "STV", "plant": "甲", "symptom": "台車前方障礙物感測器動作，緊急停止" },
+    { "issue": "stv-collision-sensor", "type": "STV", "plant": "乙", "symptom": "STV 防撞感測器偵測到東西，台車停住" },
+    { "issue": "stv-collision-sensor", "type": "STV", "plant": "丙", "symptom": "前方有障礙，搬送台車急停" },
+
+    { "issue": "stv-power-rail", "type": "STV", "plant": "甲", "symptom": "台車集電不良，走行中失去電源" },
+    { "issue": "stv-power-rail", "type": "STV", "plant": "乙", "symptom": "供電軌接觸不良，STV 突然斷電" },
+    { "issue": "stv-power-rail", "type": "STV", "plant": "丙", "symptom": "集電刷磨耗，台車在某段軌道會停電" },
+
+    { "issue": "stv-load-detect", "type": "STV", "plant": "甲", "symptom": "台車上的在荷感測器沒有反應，系統以為沒貨" },
+    { "issue": "stv-load-detect", "type": "STV", "plant": "乙", "symptom": "STV 有載貨但在席檢出是 OFF" },
+    { "issue": "stv-load-detect", "type": "STV", "plant": "丙", "symptom": "貨物在台車上卻偵測不到，荷有無不一致" },
+
+    { "issue": "rm-travel-encoder", "type": "RM", "plant": "甲", "symptom": "RM 走行位置編碼器異常，位置值跳動" },
+    { "issue": "rm-hoist-brake", "type": "RM", "plant": "乙", "symptom": "昇降剎車釋放不良，RM 昇降無法啟動" },
+    { "issue": "rm-fork-overload", "type": "RM", "plant": "丙", "symptom": "貨叉馬達過載，叉取中停止" },
+    { "issue": "stv-travel-encoder", "type": "STV", "plant": "甲", "symptom": "台車走行編碼器異常，位置數值不正確" },
+    { "issue": "stv-battery", "type": "STV", "plant": "乙", "symptom": "台車電壓過低，走行速度變慢後停止" },
+    { "issue": "stv-roller-overload", "type": "STV", "plant": "丙", "symptom": "台車上的輸送滾輪馬達過載" }
+  ]
+}

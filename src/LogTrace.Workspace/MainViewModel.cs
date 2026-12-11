@@ -865,6 +865,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     void OpenLayoutEditor() => _ui.ShowLayoutEditor(new Layout.LayoutEditorViewModel(new PlantConfigLibrary(_plantsRoot), _ui, _library,
         _settings.EditorFloorView, view => SaveSettings(_settings with { EditorFloorView = view })));
 
+    /// <summary>開啟「多廠共用」視窗（ADR-0023 第 3 點，#169）：共用條目在 Knowledge\shared\，來源對照在 Plants 旁的 shared-sources\。</summary>
+    [RelayCommand]
+    void OpenSharedIncidents()
+    {
+        var dataRoot = Path.GetDirectoryName(_plantsRoot) ?? _plantsRoot;
+        _ui.ShowSharedIncidents(new Incidents.SharedIncidentsViewModel(new PlantConfigLibrary(_plantsRoot), KnowledgeRoot,
+            Path.Combine(dataRoot, LogTrace.Engine.Incidents.SharedIncidents.SourcesFolder), Embedder, _ui.Confirm));
+    }
+
     [RelayCommand]
     async Task BrowseImportFolderAsync()
     {

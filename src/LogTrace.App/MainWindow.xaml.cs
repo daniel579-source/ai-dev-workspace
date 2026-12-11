@@ -224,7 +224,13 @@ public partial class MainWindow : Window
     {
         _watchdog?.Dispose();
         Playback3D.Shutdown();
+        // 等 WebView2 瀏覽器程序結束、放開使用者資料資料夾（#279）；不超過關閉保證的 5 秒（ADR-0031 第 5 點），
+        // 保留時間給之後的釋放。負載高時可能等不到，照常結束
+        Web3DView.WaitForBrowserExit(BrowserExitWait);
     }
+
+    /// <summary>關閉時等 WebView2 瀏覽器程序結束的上限（#279）。</summary>
+    static readonly TimeSpan BrowserExitWait = TimeSpan.FromSeconds(3);
 
     bool _keepSavedLayout;
 

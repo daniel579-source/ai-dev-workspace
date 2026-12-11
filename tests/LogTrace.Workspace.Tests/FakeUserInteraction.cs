@@ -45,6 +45,10 @@ sealed class FakeUserInteraction : IUserInteraction
 
     public void ShowLayoutEditor(LogTrace.Workspace.Layout.LayoutEditorViewModel editor) => ShownEditor = editor;
 
+    public LogTrace.Workspace.Incidents.SharedIncidentsViewModel? ShownShared { get; private set; }
+
+    public void ShowSharedIncidents(LogTrace.Workspace.Incidents.SharedIncidentsViewModel shared) => ShownShared = shared;
+
     /// <summary>填寫時間偏移量對話框；回傳 false 表示取消。預設取消。</summary>
     public Func<TimeCorrectionViewModel, bool> TimeCorrection { get; set; } = _ => false;
 

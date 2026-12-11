@@ -57,6 +57,7 @@ public sealed class HeadlessMeasure(string dataRoot, Action<string> log)
         public string? PickFlowFile(string initialFolder) => null;
         public string? PickFlowSavePath(string initialFolder, string suggestedFileName) => null;
         public void ShowLayoutEditor(LayoutEditorViewModel editor) { }
+        public void ShowSharedIncidents(LogTrace.Workspace.Incidents.SharedIncidentsViewModel shared) { }
         public bool EditTimeCorrection(TimeCorrectionViewModel editor) => false;
     }
 }

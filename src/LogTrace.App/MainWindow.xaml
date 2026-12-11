@@ -38,6 +38,10 @@
             <MenuItem Header="視窗(_W)" SubmenuOpened="WindowMenu_SubmenuOpened" AutomationProperties.AutomationId="WindowMenu">
                 <MenuItem Header="（載入中）" IsEnabled="False" />
             </MenuItem>
+            <!-- 工具：多廠共用（ADR-0023 第 3 點，#169） -->
+            <MenuItem Header="工具(_T)" AutomationProperties.AutomationId="ToolsMenu">
+                <MenuItem Header="多廠共用…" Command="{Binding OpenSharedIncidentsCommand}" AutomationProperties.AutomationId="OpenSharedIncidents" />
+            </MenuItem>
         </Menu>
         </DockPanel>
 

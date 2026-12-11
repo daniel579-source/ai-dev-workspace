@@ -43,6 +43,8 @@ dotnet run -c Release --project src/TechValidation.KnowledgeGraph -- --data know
 dotnet run -c Release --project src/TechValidation.KnowledgeGraph -- --data knowledge-scenarios --models "e5test-c3f16|e5|來源;bge-m3||來源" --vector-report results\knowledge-vector-89-<電腦名稱>.md
 # 「用詞不同」情境集（#89，ADR-0022）：虛構資料在 knowledge-wording\（kb.csv 40 條、questions.json 60 題，只有問題文字、不看 LOG）
 dotnet run -c Release --project src/TechValidation.KnowledgeGraph -- --wording knowledge-wording --models "e5test-c3f16|e5|來源;bge-m3||來源" --vector-report results\knowledge-wording-89-<電腦名稱>.md
+# 多廠共用的現象相似度門檻（#169，ADR-0023 第 3 點補充 8）：虛構資料在 shared-threshold\（3 個虛構廠、48 筆現象）；需要本機 Ollama 與 bge-m3
+dotnet run --project ..\tools\LogTrace.Measure -- --shared-threshold shared-threshold\scenarios.json --out results\shared-threshold-169-<電腦名稱>.md
 
 # 本機 LLM：自然語言轉搜尋條件（#55，ADR-0013）。模型放在 repo 以外，例如 D:\_case\models\（Hugging Face：microsoft/Phi-4-mini-instruct-onnx 的 cpu-int4-rtn-block-32-acc-level-4、
 # onnx-community/Qwen3-4B-ONNX 的 onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128；下載後核對 SHA-256）。只用 CPU，每個模型約 50 分鐘

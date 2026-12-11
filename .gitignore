@@ -25,3 +25,6 @@ third_party/webview2/
 
 # 現場測試套件的結果（可能含現場資料）只放本機，不進 repo
 tests/field-kit/results/
+
+# 編輯器的個人設定（VS Code）
+.vscode/

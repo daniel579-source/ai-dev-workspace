@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- MCP 協定、資安守門、Server 工具與 Client（無外部相依，純 .NET 10，ADR-0033） -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LogTrace.Engine\LogTrace.Engine.csproj" />
+    <InternalsVisibleTo Include="LogTrace.Mcp.Tests" />
+  </ItemGroup>
+
+</Project>

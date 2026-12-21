@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "auditLogPath": "D:/LogTrace/mcp-client-audit.jsonl",
+  "allowedExecutableRoots": [
+    "D:/LogTrace/Program",
+    "D:/LogTrace/Tools"
+  ],
+  "extraOutboundMaskPatterns": [],
+  "servers": [
+    {
+      "id": "logtrace-local",
+      "description": "本機 LogTrace 唯讀 MCP Server（範例設定，使用前請改為實際路徑並將 enabled 改為 true）",
+      "transport": "stdio",
+      "command": "D:/LogTrace/Program/LogTrace.Mcp.Server.exe",
+      "args": [
+        "--data-root",
+        "D:/LogTrace",
+        "--audit-log",
+        "D:/LogTrace/mcp-server-audit.jsonl"
+      ],
+      "enabled": false,
+      "allowedTools": [
+        "list_cases",
+        "get_case_summary",
+        "search_events",
+        "get_event_context",
+        "get_world_state",
+        "compare_normal_flow"
+      ],
+      "allowNonReadOnlyTools": false,
+      "allowShellInterpreter": false,
+      "sanitizeOutboundArguments": true,
+      "timeoutSeconds": 30
+    }
+  ]
+}

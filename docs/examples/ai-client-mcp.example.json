@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "logtrace": {
+      "command": "D:/LogTrace/Program/LogTrace.Mcp.Server.exe",
+      "args": [
+        "--data-root",
+        "D:/LogTrace",
+        "--max-results",
+        "50",
+        "--audit-log",
+        "D:/LogTrace/mcp-server-audit.jsonl"
+      ]
+    }
+  }
+}

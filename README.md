@@ -66,7 +66,9 @@ Layout 回放與 Layout 編輯器以 WebView2 內嵌 three.js 繪製 3D；程式
 | `src/LogTrace.App` | WPF 畫面（AvalonDock）；Layout 回放與 Layout 編輯器的 3D 網頁在 `Web3D/`（WebView2 + three.js，ADR-0017、ADR-0018） |
 | `src/LogTrace.Update` | 升級（ADR-0030）：掃描 `updates\`、檢查升級包、規劃與套用；沒有畫面，相容 Native AOT |
 | `src/LogTrace.Launcher` | 啟動程式（ADR-0030）：Native AOT 單一 exe，確認畫面用 Win32 MessageBox，解開時顯示進度視窗 |
-| `tests/` | 引擎測試、ViewModel 測試、升級測試、FlaUI 冒煙測試；測試用 LOG 在 `tests/fixtures`（虛構） |
+| `src/LogTrace.Mcp` | MCP 協定、資安守門、唯讀 Server 工具與本機 stdio Client 管理器（無外部相依，ADR-0033） |
+| `src/LogTrace.Mcp.Server` | 本機 stdio MCP Server 執行檔（100% 唯讀、強制個資遮罩，另含 `--self-check` 與 `--client-check` 驗證模式） |
+| `tests/` | 引擎測試、ViewModel 測試、升級測試、MCP 資安與端對端測試、FlaUI 冒煙測試；測試用 LOG 在 `tests/fixtures`（虛構） |
 
 ## 文件導覽
 
@@ -77,6 +79,7 @@ Layout 回放與 Layout 編輯器以 WebView2 內嵌 three.js 繪製 3D；程式
 | [docs/architecture.md](docs/architecture.md) | 架構評估：資料流程、候選職責、候選架構方案、待決策事項 |
 | [docs/log-format-notes.md](docs/log-format-notes.md) | LOG 格式調查紀錄模板（每種設備或 LOG 來源各填一份） |
 | [docs/user-guide.md](docs/user-guide.md) | 使用說明（隨發佈版附上） |
+| [docs/mcp-guide.md](docs/mcp-guide.md) | MCP Server／Client 使用與資安設定指南（ADR-0033） |
 | `docs/adr/` | 架構決策的個別詳細紀錄（ADR）；索引與現行結論見 `docs/architecture.md` 第 10 章 |
 
 ## 第一階段功能範圍

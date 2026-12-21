@@ -38,13 +38,20 @@ public sealed class Case : IDisposable
     public string Folder { get; }
     public CaseInfo Info { get; private set; }
     public string RawFolder => Path.Combine(Folder, RawFolderName);
+    public bool IsReadOnly { get; }
 
-    Case(string folder, IEventStore store, CaseInfo info)
+    Case(string folder, IEventStore store, CaseInfo info, bool isReadOnly = false)
     {
         Folder = folder;
         _store = store;
         Info = info;
+        IsReadOnly = isReadOnly;
         _raw = new RawLogReader(RawFolder);
+    }
+
+    void EnsureWritable()
+    {
+        if (IsReadOnly) throw new InvalidOperationException("案件以唯讀模式開啟，不得修改。");
     }
 
     /// <param name="snapshot">建立案件時所用的廠別設定檔（含 Layout）；保存為快照（ADR-0006 第 8 點）。內建預設時為 null。</param>
@@ -79,6 +86,23 @@ public sealed class Case : IDisposable
         }
     }
 
+    /// <summary>以唯讀模式開啟案件（SQLite ReadOnly，不寫入資料庫，供 MCP Server 等查詢端與主程式安全並發讀取）。</summary>
+    public static Case OpenReadOnly(string folder)
+    {
+        var db = Path.Combine(folder, DatabaseFileName);
+        if (!File.Exists(db)) throw new FileNotFoundException("不是案件資料夾", db);
+        var store = new SqliteEventStore(db, readOnly: true);
+        try
+        {
+            return new Case(folder, store, store.LoadInfo(), isReadOnly: true);
+        }
+        catch
+        {
+            store.Dispose();
+            throw;
+        }
+    }
+
     PlantConfig Plant => Info.Plant;
 
     /// <summary>準備匯入一個資料夾、7z 或 zip（「日期 → 模組」結構，可以多天）：分類每個檔案，尚未寫入案件。</summary>
@@ -89,6 +113,7 @@ public sealed class Case : IDisposable
     /// <param name="useNewFor">內容衝突的檔案中，要改用新檔的相對路徑；其餘衝突保留舊檔（兩者都留在案件內）。</param>
     public ImportResult ApplyImport(PreparedImport prepared, IReadOnlySet<string>? useNewFor = null, CancellationToken ct = default)
     {
+        EnsureWritable();
         _activeFiles = null;
         return CaseImporter.Apply(prepared, useNewFor ?? new HashSet<string>(), Folder, Plant, Info.Correction, _store, ct);
     }
@@ -177,6 +202,7 @@ public sealed class Case : IDisposable
     /// </summary>
     public int ReparseFields(IReadOnlyList<ParseRule> rules, CancellationToken ct = default)
     {
+        EnsureWritable();
         foreach (var rule in rules)
             if (FieldExtractor.Check(rule) is { } problem) throw new ArgumentException(problem, nameof(rules));
         // 依事件序號分頁產生並寫入，不把所有欄位同時放進記憶體（ADR-0031 第 9 點）
@@ -200,7 +226,7 @@ public sealed class Case : IDisposable
     /// </summary>
     public Search.SearchOutcome Search(Search.SearchQuery query, Search.SearchPath path, Action<Search.SearchBatch>? onBatch, CancellationToken ct = default)
     {
-        _store.EnsureSearchText();
+        if (!IsReadOnly) _store.EnsureSearchText();
         return _store.Search(query, Index, path, onBatch, ct);
     }
 
@@ -217,6 +243,7 @@ public sealed class Case : IDisposable
     /// </summary>
     public IndexBuildResult BuildIndex(IProgress<IndexBuildProgress>? progress = null, CancellationToken ct = default)
     {
+        EnsureWritable();
         _store.EnsureSearchText();
         var days = _store.GetDays();
         return Index.Build(days.Select(d => (d.Day, d.RawBytes)).ToList(), _store.GetContentVersion(), RawBytes(), progress, ct);
@@ -230,7 +257,11 @@ public sealed class Case : IDisposable
     }
 
     /// <summary>刪除全文索引（之後可以重新建立）；呼叫端要先停止建立中的索引。</summary>
-    public void DeleteIndex() => Index.Delete();
+    public void DeleteIndex()
+    {
+        EnsureWritable();
+        Index.Delete();
+    }
 
     /// <summary>原始 LOG 的大小（raw\，含重複匯入的其他版本）。</summary>
     public long RawBytes() =>
@@ -278,6 +309,7 @@ public sealed class Case : IDisposable
     /// </summary>
     public void ApplyPlant(PlantConfigDocument document, string? sourcePath, CancellationToken ct = default)
     {
+        EnsureWritable();
         var plant = document.ToPlantConfig();
         foreach (var rule in plant.ParseRules)
             if (FieldExtractor.Check(rule) is { } problem) throw new ArgumentException(problem, nameof(document));
@@ -294,6 +326,7 @@ public sealed class Case : IDisposable
     /// </summary>
     public bool SetTimeCorrection(TimeCorrection correction, CancellationToken ct = default)
     {
+        EnsureWritable();
         if (correction.Equals(Info.Correction)) return false;
         var info = Info with { Correction = correction };
         CaseImporter.Rebuild(Folder, Plant, correction, _store, info, null, null,

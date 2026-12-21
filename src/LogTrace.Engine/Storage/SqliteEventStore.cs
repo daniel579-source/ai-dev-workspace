@@ -21,10 +21,12 @@ public sealed class SqliteEventStore : IEventStore
 
     readonly SqliteConnection _conn;
     readonly string _path;
+    readonly bool _readOnly;
 
     public SqliteEventStore(string databasePath, bool readOnly = false)
     {
         _path = databasePath;
+        _readOnly = readOnly;
         _conn = new SqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = databasePath,
@@ -380,6 +382,8 @@ public sealed class SqliteEventStore : IEventStore
 
     public int EnsureSearchText()
     {
+        // 唯讀連線不寫入資料表或 meta（供 MCP Server 等唯讀查詢端安全並發存取）
+        if (_readOnly) return 0;
         // 寫入事件時一定同時寫入搜尋用文字，並記錄對應的內容版本：記錄與目前內容版本相同就不必檢查（#238）。
         // 沒有記錄的案件（之前的版本建立）檢查一次：要掃過所有事件（七天份冷快取十幾秒），之後補上記錄
         if (_searchTextComplete) return 0;
@@ -413,6 +417,7 @@ public sealed class SqliteEventStore : IEventStore
     public string GetContentVersion()
     {
         if (TryGetMeta("content_version") is { } v) return v;
+        if (_readOnly) return "";
         v = Guid.NewGuid().ToString("N"); // 之前建立的案件
         SetMeta("content_version", v);
         return v;
@@ -433,7 +438,7 @@ public sealed class SqliteEventStore : IEventStore
         var list = new List<SearchDay>();
         using (var r = cmd.ExecuteReader())
             while (r.Read()) list.Add(new(r.GetString(0), r.GetInt64(1), r.GetInt64(2), r.IsDBNull(3) ? 0 : r.GetInt64(3)));
-        SetMeta("search_days", JsonSerializer.Serialize(list));
+        if (!_readOnly) SetMeta("search_days", JsonSerializer.Serialize(list));
         return _days = list;
     }
 

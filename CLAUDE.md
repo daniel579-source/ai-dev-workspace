@@ -76,6 +76,7 @@
     - 真實 LOG 只放在本機（例如不納入版本控制的 `log/` 資料夾），**永遠不 commit 到 GitHub**，包括 private repo。
     - 公司機密文件（設備通信仕樣書、各廠專屬資料）與從中整理出的對照表、知識庫、異常紀錄**不在上述例外內**：AI 協作工具不得讀取，由已授權的 M365 Copilot 與工程師在本機處理，AI 只寫工具與虛構範例、只看統計（見 ADR-0021；開發電腦已以權限規則與 hook 阻擋）。
 14. 文件中的範例資料必須是去識別化或人工編造的資料，並且明確標示為「範例／虛構」。
+15. **MCP 資安邊界（ADR-0033）**：`src/LogTrace.Mcp` 與 `src/LogTrace.Mcp.Server` 僅允許本機 stdio（不得開放網路埠）、一律透過 `Case.OpenReadOnly` 維持 100% 唯讀、強制套用個資遮罩（不提供解除遮罩介面）；廠別知識庫（`*.kb.csv`）與異常紀錄（`*.incidents\`）預設關閉（後者僅回傳已審核有效版本）；MCP Client 僅允許本機 `mcp-servers.json` 白名單並預設封鎖 Shell 解譯器與非唯讀工具。修改 MCP 相關程式前必須先讀 `docs/adr/0033-mcp-server-and-client.md` 與 `docs/mcp-guide.md`。
 
 ## 4. 文件導覽
 
@@ -86,6 +87,7 @@
 | `docs/architecture.md` | 架構評估（候選方案、評估項目、待決策事項） |
 | `docs/log-format-notes.md` | LOG 格式調查紀錄模板 |
 | `docs/adr/` | 架構決策的個別詳細紀錄（ADR），索引見 `docs/architecture.md` |
+| `docs/mcp-guide.md` | MCP Server／Client 使用與資安設定指南（ADR-0033） |
 | `validation/` | 技術驗證（#15）的程式、執行方式與量測結果（僅虛構資料） |
 
 ## 5. 撰寫慣例

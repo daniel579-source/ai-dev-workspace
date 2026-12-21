@@ -3,6 +3,10 @@
 每個版本一節，標題為「## <版本>」。打包時（`scripts/package.ps1`）把該版這一節放進程式包，啟動程式的確認畫面只顯示新版本那一節（ADR-0030 第 2、3 點）。
 尚未發佈的變更寫在「## 未發佈」，發佈時改成版本號。
 
+## 未發佈
+
+- 新增獨立選配的本機 stdio MCP Server 與 MCP Client 模組（`src/LogTrace.Mcp`、`src/LogTrace.Mcp.Server`、`tests/LogTrace.Mcp.Tests`，尚未納入桌面程式發佈包）：Engine 層新增 `Case.OpenReadOnly` 唯讀並發存取；Server 採 100% 唯讀、強制個資遮罩、機密知識庫與異常紀錄預設關閉；Client 採本機白名單與防命令注入守門，詳見 `docs/mcp-guide.md`（ADR-0033，#286）。
+
 ## 0.23.0
 
 - Layout 新增「現場擺設」分組，有四種元件：Server 機櫃、AP Server 機櫃、工站電腦、自助機。它們只是外觀，不推導狀態；機櫃裡的小燈會閃，只是裝飾。用到它們的設定檔為格式版本 14，0.22.2 以前的版本無法開啟（#274）。
